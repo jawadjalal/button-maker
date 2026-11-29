@@ -176,7 +176,7 @@ col+=(hash(gl_FragCoord.xy)-.5)/200.;gl_FragColor=vec4(col,1.);}`,
 void main(){vec2 uv=uv0();float a=aspect();float t=u_time*u_speed;vec3 col=u_c0;
 for(int i=0;i<3;i++){float fi=float(i);
 float y=u_height+.18*sin(uv.x*a*(1.3+fi*.7)+t*(1.+fi*.4)+fi*2.)+.12*(fbm(vec2(uv.x*a*2.+t,fi*3.))-.5);
-float d=uv.y-y;float band=exp(-max(d,0.)*9.)*exp(-max(-d,0.)*2.2)*(.55+.45*fbm(vec2(uv.x*a*6.,t*2.+fi)));
+float d=uv.y-y;float band=exp(-max(d,0.)*9.)*exp(-max(-d,0.)*2.2)*(.6+.4*fbm(vec2(uv.x*a*2.2,t*1.2+fi)));
 col+=mix(u_c1,u_c2,fi/2.)*band*u_glow*(.6+u_hover*.7)*(1.-fi*.18);}
 gl_FragColor=vec4(col,1.);}`,
   },

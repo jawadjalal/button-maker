@@ -440,6 +440,8 @@ kbd {
   letter-spacing: -0.05em;
   white-space: nowrap;
   user-select: none;
+  /* centre the first line on the button, so glass has letters to frost */
+  translate: 0 0.43em;
 }
 .bm-backdrop-type span:last-child {
   translate: 18% 0;
