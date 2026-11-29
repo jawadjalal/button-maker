@@ -66,7 +66,7 @@ type Drag =
   | { kind: 'edge'; id: EdgeId; cx: number; cy: number; padX: number; height: number }
   | { kind: 'light' }
   | { kind: 'shadow'; i: number; x0: number; y0: number; cx: number; cy: number }
-  | { kind: 'fill'; cx: number; cy: number; hsl: [number, number, number]; bias: number; stops: string[]; moved: boolean }
+  | { kind: 'fill'; cx: number; cy: number; at: number; hsl: [number, number, number]; bias: number; stops: string[]; moved: boolean }
   | { kind: 'label'; cx: number; gap: number; moved: boolean }
 
 type Rect = { x: number; y: number; w: number; h: number }
@@ -429,7 +429,7 @@ export function App({ store }: { store: Store }) {
     }
     if (p === 'fill') {
       const sp = d.fill.shader.params
-      setDrag({ kind: 'fill', cx: e.clientX, cy: e.clientY, hsl: toHsl(fillIn(d, s)), bias: Number(sp.bias ?? 0.5), stops: d.fill.gradient.stops.map((x) => x.color), moved: false })
+      setDrag({ kind: 'fill', cx: e.clientX, cy: e.clientY, at: performance.now(), hsl: toHsl(fillIn(d, s)), bias: Number(sp.bias ?? 0.5), stops: d.fill.gradient.stops.map((x) => x.color), moved: false })
       return
     }
     if (p === 'label') {
@@ -492,7 +492,8 @@ export function App({ store }: { store: Store }) {
   }
   const onStageUp = () => {
     const g = dragRef.current
-    if (g?.kind === 'fill' && !g.moved) openPart('fill')
+    // a quick click opens the fill; holding the button just presses it
+    if (g?.kind === 'fill' && !g.moved && performance.now() - g.at < 320) openPart('fill')
     if (g?.kind === 'label' && !g.moved) {
       setEditing(true)
       openPart('label')

@@ -778,20 +778,7 @@
   }
 }
 
-/* ?film: read at 1080p */
-.st[data-film] .sp {
-  bottom: 104px;
-  scale: 1.5;
-  transform-origin: 50% 100%;
-}
+/* ?film: panels land in place, no easing between frames */
 .st[data-film] .pn {
   transition: none;
-  scale: 1.35;
-  transform-origin: 0 50%;
-}
-.st[data-film] .pn[data-panel='motion'] {
-  transform-origin: 50% 100%;
-}
-.st[data-film] .st-outline-tag {
-  font-size: 18px;
 }
