@@ -2,7 +2,7 @@
 
 A small Figma-style workspace for designing buttons, in the browser. Pick a shape, a fill (solid, gradient, frosted glass or a live shader), light and depth, type and an icon, then tune how it moves: every state (rest, hover, press, focus, disabled, loading) has its own targets and its own spring. Take it home as React + Tailwind, React + CSS, plain HTML, a shadcn registry item, or a prompt an AI coding agent can rebuild it from.
 
-**Live:** https://button-maker.vercel.app
+**Live:** https://captain-buttons.vercel.app
 
 The default is a clean frosted-glass button: a lit rim, a sheen across the top, a light that follows the pointer, a lift on hover and a springy press.
 

@@ -5,7 +5,7 @@
   "description": "A small Figma-style workspace for designing buttons: shapes, frosted glass, shaders, springs for every state. Export React + Tailwind, React + CSS, HTML, a shadcn item or a prompt.",
   "license": "MIT",
   "type": "module",
-  "homepage": "https://button-maker.vercel.app",
+  "homepage": "https://captain-buttons.vercel.app",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/jawadjalal/button-maker.git"

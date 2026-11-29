@@ -94,7 +94,7 @@ export function reactComponent(d: Design, c: Compiled, componentName: string, mo
     if (split) {
       lines.push('  const menuCanvas = useRef<HTMLCanvasElement>(null)')
       lines.push('  useEffect(() => {')
-      lines.push('    const m = mountShader(menuCanvas.current!, { frag: FRAG, uniforms: UNIFORMS, seed: 3 })')
+      lines.push('    const m = mountShader(menuCanvas.current!, { frag: FRAG, uniforms: UNIFORMS })')
       lines.push('    return () => m.destroy()')
       lines.push('  }, [])')
     }

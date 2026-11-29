@@ -69,7 +69,7 @@ export const ButtonPreview = memo(function ButtonPreview({ compiled, force = nul
       }
       if (n.el === 'root' && buttonRef) props.ref = buttonRef
     }
-    const kids = n.svg ? undefined : n.children.map((k, i) => (typeof k === 'string' ? k : render(k, i, n.el === 'menu' ? 3 : seed)))
+    const kids = n.svg ? undefined : n.children.map((k, i) => (typeof k === 'string' ? k : render(k, i, seed)))
     return createElement(n.tag, props, ...(kids ?? []))
   }
   return <>{render(c.tree, 0, 0)}</>
