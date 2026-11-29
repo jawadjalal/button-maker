@@ -54,7 +54,16 @@ The others are `squircle`, `glass` and `dither`; the index is at [`/r/registry.j
 
 From CI (GitHub Actions, ubuntu-24.04, 4 vCPU, Chromium with SwiftShader: software WebGL, no GPU). A real GPU has not been measured.
 
-MEASURED_TABLE
+| Check | Result |
+|---|---|
+| A corner-drag edit, store edit to React commit, p95 | 6.5 ms on Paper, 11 ms on Glass, 2.8 ms on Dither with its shader running (bar: 16 ms) |
+| Frame rate while dragging a corner | 60 fps on Paper, 55.8 fps on Dither, 12.9 fps on Glass (software `backdrop-filter` over a full-screen photo re-rasters every frame) |
+| Frame rate, Dither shader running, nothing edited | 46.6 fps |
+| Motion | every state 300 ms or less; the press is scale 0.97 over 160 ms |
+| Exports that build in a clean project with zero edits | every material × React + Tailwind, React + CSS, HTML, shadcn |
+| Export vs stage, pixel difference | 0 in all 48 comparisons (4 materials × 3 states × 4 targets) |
+| axe (WCAG 2.2 AA) | 0 violations: every material on light and dark, press feel, export, label editing, phone |
+| Shader runtime, gzipped | under the 3.5 KB budget checked in CI; every exported component stays under 6 KB gzipped |
 
 ## Develop
 
