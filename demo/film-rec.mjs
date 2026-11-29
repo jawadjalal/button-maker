@@ -57,6 +57,9 @@ const CLOCK = () => {
       }
     }
     now = end
+    // advance CSS animations and transitions first, as a browser does before animation frames,
+    // so a rAF callback that reads a transitioning element sees this frame, not the last one
+    animate()
     const q = raf
     raf = []
     for (const r of q) {
@@ -66,6 +69,9 @@ const CLOCK = () => {
         console.error(e)
       }
     }
+    animate()
+  }
+  function animate() {
     for (const a of document.getAnimations()) {
       // a cancelled animation must stay cancelled: setting its time would bring it back
       if (a.playState === 'idle') continue
@@ -87,7 +93,11 @@ const CLOCK = () => {
   }
 }
 
-const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] })
+// CPU raster and compositing (Skia), WebGL on SwiftShader: big scaled blurs cost 0.7 s a frame here,
+// against 50 s when SwiftShader rasters them as a GPU would
+const browser = await chromium.launch({
+  args: ['--disable-gpu-compositing', '--disable-gpu-rasterization', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+})
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message))
 page.on('console', (m) => {
@@ -115,13 +125,17 @@ await page.evaluate(() => {
 for (let i = 0; i < 60 && !(await page.evaluate(() => !!window.__rolling)); i++) await step(dt)
 // DRY=1 steps the film without screenshots: the length and the smallest text, in seconds, not hours
 const DRY = !!process.env.DRY
+// EVERY=n saves every nth frame even in a dry run: a 2 s check without the whole take
+const EVERY = +(process.env.EVERY || 0)
 const text = []
 let f = 0
 let hold = -1
 const t0 = Date.now()
 for (; f < N; f++) {
   await step(dt)
-  if (!DRY) await page.screenshot({ path: `${dir}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 })
+  const ts = Date.now()
+  if (!DRY || (EVERY && f % EVERY === 0)) await page.screenshot({ path: `${dir}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93, timeout: 0 })
+  if (DRY && EVERY && f % EVERY === 0) console.log('shot', f, Date.now() - ts, 'ms')
   if (f % 5 === 0) {
     const m = await page.evaluate(() => window.__minText && window.__minText()).catch(() => null)
     if (m) text.push({ f, t: +(f / fps).toFixed(2), ...m })
