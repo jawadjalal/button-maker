@@ -1468,3 +1468,6 @@ input[type='range']:focus-visible::-webkit-slider-thumb {
 .bm-app.is-phone .bm-stagebar .bm-select-btn {
   min-width: 84px;
 }
+.bm-app.is-phone .bm-stage-size {
+  display: none;
+}
