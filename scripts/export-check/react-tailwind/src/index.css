@@ -1,5 +1,6 @@
 @import "tailwindcss";
-/* the generated components are gitignored here; Tailwind skips gitignored files unless named */
-@source "./";
+/* The generated sources are gitignored. Tailwind skips gitignored files unless each path is named. */
+@source "./components/**/*.tsx";
+@source "./main.tsx";
 
 body { margin: 0; background: #eef0f3; }
