@@ -42,10 +42,12 @@ const look = (l: Partial<StateLook>): StateLook => ({
  */
 export function feelStates(depth = 0.97, ms = 160, hoverBright = 1.06): States {
   const release = Math.min(300, Math.round(ms * 1.4))
+  // the press keeps a little of the hover light on dark fills and dims light fills a touch more
+  const pressBright = hoverBright >= 1 ? 1 + (hoverBright - 1) * 0.3 : hoverBright - 0.03
   return {
     rest: { look: look({}), motion: ease(release) },
     hover: { look: look({ brightness: hoverBright, light: 1, shader: 1 }), motion: ease(150) },
-    press: { look: look({ scale: depth, brightness: 2 - hoverBright, light: 0.7, lift: 0.5, shader: 1.3 }), motion: ease(ms, [0.3, 0, 0.2, 1]) },
+    press: { look: look({ scale: depth, brightness: +pressBright.toFixed(3), light: 0.7, lift: 0.5, shader: 1.3 }), motion: ease(ms, [0.3, 0, 0.2, 1]) },
     focus: { look: look({ brightness: hoverBright, light: 0.8, shader: 0.6 }), motion: ease(150) },
     disabled: { look: look({ opacity: 0.4, lift: 0.3 }), motion: ease(150) },
     loading: { look: look({ light: 0.2, shader: 0.4 }), motion: ease(200) },
@@ -135,8 +137,8 @@ export function material(id: MaterialId, ground: Ground = 'light'): Design {
       d.fill.shader = {
         id: 'dither',
         params: dark
-          ? { ...defaultParams('dither'), c0: '#d9d8d2', c1: '#8d909a', bias: 0.62, pixel: 2, speed: 0.3 }
-          : { ...defaultParams('dither'), c0: '#111214', c1: '#5c616e', bias: 0.4, pixel: 2, speed: 0.3 },
+          ? { ...defaultParams('dither'), c0: '#d9d8d2', c1: '#8d909a', bias: 0.62, pixel: 1, speed: 0.3 }
+          : { ...defaultParams('dither'), c0: '#111214', c1: '#5c616e', bias: 0.4, pixel: 1, speed: 0.3 },
       }
       d.type = { ...d.type, font: 'JetBrains Mono', size: 14, weight: 500, case: 'lower', color: dark ? '#111214' : '#f7f8fa' }
       d.depth = { shadow: 0, shadowColor: '#000000', bloom: 0, inset: 0 }

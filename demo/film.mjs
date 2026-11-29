@@ -168,6 +168,7 @@ const T = [
   { t: 11.7, down: true },
   { t: 12.4, up: true },
   // a close-up of the press
+  { t: 13.0, key: 't' }, // back to the daylight photo, on the cut
   { t: 13.0, cut: 'close' },
   { t: 13.6, down: true },
   { t: 15.0, up: true },
@@ -179,8 +180,9 @@ const T = [
 const cut = async (what) => {
   if (what === 'close') {
     const b = await box(BTN)
-    const ox = b.x + b.width * 0.22
-    const oy = b.y + b.height * 0.32
+    // the top-left corner and the start of the label: the curve, the rim and the frost
+    const ox = b.x + b.width * 0.12
+    const oy = b.y + b.height * 0.2
     await page.evaluate(
       ([ox, oy]) => {
         const s = document.querySelector('.st-stage')
@@ -191,7 +193,7 @@ const cut = async (what) => {
       [ox, oy],
     )
     // the cursor sits on the label in the close-up
-    const p = await at(BTN, 0.3, 0.5)
+    const p = await at(BTN, 0.24, 0.5)
     await page.mouse.move(...p)
   }
   if (what === 'end') {
@@ -200,7 +202,7 @@ const cut = async (what) => {
       const e = document.createElement('div')
       Object.assign(e.style, {
         position: 'fixed', inset: '0', zIndex: '100000', background: '#f7f8fa', color: '#111214', display: 'grid', placeContent: 'center',
-        gap: '22px', padding: '0 90px', font: '600 62px/1.15 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.02em',
+        gap: '26px', padding: '0 60px', font: '600 68px/1.1 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.035em',
       })
       e.innerHTML = '<div style="color:#8b8f99">npx shadcn add</div><div>https://captain-buttons.vercel.app/r/glass.json</div>'
       document.body.appendChild(e)

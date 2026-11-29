@@ -97,6 +97,19 @@ export function App({ store }: { store: Store }) {
   })
   const params = new URLSearchParams(location.search)
   const forced = Number(params.get('zoom')) || 0
+  // the handles live outside the zoomed layer, in stage px: at a high zoom a 14 px handle
+  // inside it would be under 1 px in its own space, and browsers stop hit-testing it
+  const [rect, setRect] = useState<null | { x: number; y: number; w: number; h: number }>(null)
+  useLayoutEffect(() => {
+    const f = frameRef.current
+    const st = stageRef.current
+    if (!f || !st) return
+    const a = f.getBoundingClientRect()
+    const b = st.getBoundingClientRect()
+    const k = st.offsetWidth ? b.width / st.offsetWidth : 1
+    const next = { x: (a.left - b.left) / k, y: (a.top - b.top) / k, w: a.width / k, h: a.height / k }
+    setRect((p) => (p && Math.abs(p.x - next.x) + Math.abs(p.y - next.y) + Math.abs(p.w - next.w) + Math.abs(p.h - next.h) < 0.5 ? p : next))
+  })
   const zoom = forced || clamp(Math.min((stage.h * 0.4) / 48, (stage.w * 0.82) / Math.max(width, 1)), 1, 12)
 
   // ---- the label is edited in place: an input laid over the label's own box
@@ -266,7 +279,7 @@ export function App({ store }: { store: Store }) {
   const r = d.shape.radii
   const k = inset(d)
   const cornerPos = (c: CornerId) => {
-    const off = r[c] * k
+    const off = r[c] * k * zoom
     return {
       left: c === 'tl' || c === 'bl' ? off : undefined,
       right: c === 'tr' || c === 'br' ? off : undefined,
@@ -316,26 +329,26 @@ export function App({ store }: { store: Store }) {
                 }}
               />
             )}
-            <div className="st-handles" aria-hidden="true">
-              {EDGES.map((id) => (
-                <span key={id} className="st-edge" data-edge={id} onPointerDown={startEdge(id)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
-              ))}
-              {CORNERS.map((c) => (
-                <span
-                  key={c}
-                  className="st-corner"
-                  data-corner={c}
-                  data-active={drag?.kind === 'corner' && drag.id === c ? '' : undefined}
-                  style={cornerPos(c)}
-                  onPointerDown={startCorner(c)}
-                  onPointerMove={move}
-                  onPointerUp={end}
-                  onPointerCancel={end}
-                  onDoubleClick={toggleCorner}
-                />
-              ))}
-            </div>
           </div>
+        </div>
+        <div className="st-handles" aria-hidden="true" style={rect ? { left: rect.x, top: rect.y, width: rect.w, height: rect.h } : { display: 'none' }}>
+          {EDGES.map((id) => (
+            <span key={id} className="st-edge" data-edge={id} onPointerDown={startEdge(id)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
+          ))}
+          {CORNERS.map((c) => (
+            <span
+              key={c}
+              className="st-corner"
+              data-corner={c}
+              data-active={drag?.kind === 'corner' && drag.id === c ? '' : undefined}
+              style={cornerPos(c)}
+              onPointerDown={startCorner(c)}
+              onPointerMove={move}
+              onPointerUp={end}
+              onPointerCancel={end}
+              onDoubleClick={toggleCorner}
+            />
+          ))}
         </div>
         {readout && (
           <output className="st-readout" style={{ left: readout.x + 18, top: readout.y + 18 }}>

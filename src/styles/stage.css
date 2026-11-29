@@ -83,7 +83,6 @@
 
 .st-handles {
   position: absolute;
-  inset: 0;
   pointer-events: none;
   z-index: 5;
 }
@@ -96,8 +95,10 @@
     opacity 150ms cubic-bezier(0.2, 0, 0, 1),
     scale 150ms cubic-bezier(0.2, 0, 0, 1);
 }
-.st-frame:hover .st-corner,
-.st-frame:hover .st-edge,
+.st-zoom:has(.st-frame:hover) ~ .st-handles .st-corner,
+.st-zoom:has(.st-frame:hover) ~ .st-handles .st-edge,
+.st-handles:hover .st-corner,
+.st-handles:hover .st-edge,
 .st[data-dragging] .st-corner,
 .st[data-dragging] .st-edge {
   opacity: 1;
@@ -109,14 +110,14 @@
   }
 }
 .st-corner {
-  width: calc(14px * var(--inv));
-  height: calc(14px * var(--inv));
-  margin: calc(-7px * var(--inv));
+  width: 14px;
+  height: 14px;
+  margin: -7px;
   border-radius: 50%;
   background: var(--st-handle-fill);
   box-shadow:
-    0 0 0 calc(1.75px * var(--inv)) var(--st-handle-ink),
-    0 calc(2px * var(--inv)) calc(6px * var(--inv)) rgb(0 0 0 / 0.18);
+    0 0 0 1.75px var(--st-handle-ink),
+    0 2px 6px rgb(0 0 0 / 0.18);
 }
 .st-corner[data-corner='tl'],
 .st-corner[data-corner='br'] {
@@ -132,37 +133,37 @@
 }
 /* the edge grips sit on the edge itself; a transparent border makes them easy to catch */
 .st-edge {
-  border: calc(8px * var(--inv)) solid transparent;
+  border: 8px solid transparent;
   background: var(--st-handle-ink) padding-box;
-  border-radius: calc(12px * var(--inv));
+  border-radius: 12px;
 }
 .st-edge[data-edge='l'],
 .st-edge[data-edge='r'] {
   top: 50%;
-  width: calc(20px * var(--inv));
-  height: calc(36px * var(--inv));
-  margin-top: calc(-18px * var(--inv));
+  width: 20px;
+  height: 36px;
+  margin-top: -18px;
   cursor: ew-resize;
 }
 .st-edge[data-edge='l'] {
-  left: calc(-10px * var(--inv));
+  left: -10px;
 }
 .st-edge[data-edge='r'] {
-  right: calc(-10px * var(--inv));
+  right: -10px;
 }
 .st-edge[data-edge='t'],
 .st-edge[data-edge='b'] {
   left: 50%;
-  width: calc(36px * var(--inv));
-  height: calc(20px * var(--inv));
-  margin-left: calc(-18px * var(--inv));
+  width: 36px;
+  height: 20px;
+  margin-left: -18px;
   cursor: ns-resize;
 }
 .st-edge[data-edge='t'] {
-  top: calc(-10px * var(--inv));
+  top: -10px;
 }
 .st-edge[data-edge='b'] {
-  bottom: calc(-10px * var(--inv));
+  bottom: -10px;
 }
 .st[data-dragging='corner'] .st-edge,
 .st[data-dragging='edge'] .st-corner {
@@ -198,7 +199,11 @@
   pointer-events: none;
 }
 
-/* ?film: the same stage, read at 1080p */
+/* ?film: the same stage, read at 1080p, cut on the beat (no crossfades) */
+.st[data-film],
+.st[data-film] .st-photo {
+  transition: none;
+}
 .st[data-film] .st-readout {
   padding: 9px 15px;
   border-radius: 6px;
