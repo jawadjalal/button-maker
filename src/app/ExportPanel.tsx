@@ -72,7 +72,12 @@ export function ExportSheet({ store, onClose }: { store: Store; onClose: () => v
   const lines = f.content.split('\n').length
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => ref.current?.focus(), [])
-  const link = async () => copy(await shareUrl(store.get().doc), 'link')
+  const link = async () => {
+    const url = await shareUrl(store.get().doc)
+    // the address bar carries it too, so a reload or a bookmark keeps the button
+    history.replaceState(null, '', url)
+    await copy(url, 'link')
+  }
 
   return (
     <div className="bm-export" role="dialog" aria-label="Export" tabIndex={-1} ref={ref}>

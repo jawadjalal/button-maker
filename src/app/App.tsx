@@ -95,7 +95,8 @@ export function App({ store }: { store: Store }) {
     const b = btnRef.current
     if (b) setWidth(b.offsetWidth)
   })
-  const forced = Number(new URLSearchParams(location.search).get('zoom')) || 0
+  const params = new URLSearchParams(location.search)
+  const forced = Number(params.get('zoom')) || 0
   const zoom = forced || clamp(Math.min((stage.h * 0.4) / 48, (stage.w * 0.82) / Math.max(width, 1)), 1, 12)
 
   // ---- the label is edited in place: an input laid over the label's own box
@@ -277,7 +278,7 @@ export function App({ store }: { store: Store }) {
   const { depth, ms } = pressOf(d)
 
   return (
-    <main className="st" data-theme={view.ground} data-ground={view.ground} data-material={mat} data-dragging={drag ? drag.kind : undefined}>
+    <main className="st" data-film={params.has('film') ? '' : undefined} data-theme={view.ground} data-ground={view.ground} data-material={mat} data-dragging={drag ? drag.kind : undefined}>
       <style>{css}</style>
       {d.fill.kind === 'glass' && (
         <style>{`.st-frame .${classOf(compiled.name, 'root')}{-webkit-backdrop-filter:blur(${(d.fill.glass.blur / zoom).toFixed(3)}px) saturate(${d.fill.glass.saturate});backdrop-filter:blur(${(d.fill.glass.blur / zoom).toFixed(3)}px) saturate(${d.fill.glass.saturate})}`}</style>

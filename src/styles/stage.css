@@ -198,6 +198,18 @@
   pointer-events: none;
 }
 
+/* ?film: the same stage, read at 1080p */
+.st[data-film] .st-readout {
+  padding: 9px 15px;
+  border-radius: 6px;
+  font-size: 30px;
+}
+.st[data-film] .st-bar {
+  bottom: 26px;
+  scale: 1.5;
+  transform-origin: 50% 100%;
+}
+
 /* ---- the bar: five things, grouped by space, one filled primary */
 .st-bar {
   position: absolute;
