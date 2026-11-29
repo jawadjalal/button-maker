@@ -104,8 +104,8 @@
     win().navigator.clipboard.writeText = () => Promise.resolve()
     await sleep(300)
     const b0 = center(stageBtn())
-    cam = { x: b0.x, y: b0.y + 10, s: 1.5 }
-    mouse = { x: b0.x + 700, y: b0.y + 420, down: 0 }
+    cam = { x: b0.x, y: b0.y + 6, s: 2.3 }
+    mouse = { x: b0.x + 420, y: b0.y + 300, down: 0 }
 
     // 1. the glass button: hover, light follows, press
     await sleep(500)

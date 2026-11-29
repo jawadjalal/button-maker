@@ -1,3 +1,5 @@
 @import "tailwindcss";
+/* the generated components are gitignored here; Tailwind skips gitignored files unless named */
+@source "./";
 
 body { margin: 0; background: #eef0f3; }
