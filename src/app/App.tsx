@@ -74,6 +74,8 @@ export function App({ store }: { store: Store }) {
 
   // restore: a shared link wins, then the last session, then the presets
   useEffect(() => {
+    // the film starts from the presets, every time
+    if (new URLSearchParams(location.search).has('film')) return
     const payload = hashPayload()
     if (payload) {
       void decodeDoc(payload).then((d) => {
