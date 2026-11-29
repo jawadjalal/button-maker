@@ -46,8 +46,11 @@ export interface PreviewProps {
 /** Renders the compiled markup tree: the same tree the HTML and JSX exporters print. */
 export const ButtonPreview = memo(function ButtonPreview({ compiled, force = null, still, tabbable = true, buttonRef, inert }: PreviewProps) {
   const c = compiled
-  const render = (n: MarkupNode, key: number, seed: number): ReactNode => {
+  const render = (n: MarkupNode, _index: number, seed: number): ReactNode => {
     const className = classOf(c.name, n.el)
+    // key by what the node is, never by position: a shader canvas or grain span coming and going must
+    // not hand the spinner's DOM node (and its running animation) to the label
+    const key = n.el
     if (n.el === 'shader') {
       return still ? null : <ShaderCanvas key={key} compiled={c} className={className} seed={seed} />
     }

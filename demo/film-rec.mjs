@@ -67,6 +67,8 @@ const CLOCK = () => {
       }
     }
     for (const a of document.getAnimations()) {
+      // a cancelled animation must stay cancelled: setting its time would bring it back
+      if (a.playState === 'idle') continue
       if (!seen.has(a)) {
         seen.set(a, now)
         a.pause()

@@ -184,7 +184,7 @@
     await sleep(150)
 
     // 3. a shape change, beside the button it changes
-    await fit([sec('shape')], { s: 2, ms: 800, dx: -140 })
+    await fit([stageBtn(), sec('shape')], { ms: 800 })
     await click(byText('.bm-seg-item', 'Squircle'))
     await sleep(350)
     await click(byText('.bm-seg-item', 'Custom corners'))
@@ -198,7 +198,7 @@
 
     // 4. a shader: Liquid metal, then hover it
     await scrollTo($('.bm-inspector'), sec('fill').offsetTop - 8, 600)
-    await fit([sec('fill')], { s: 2, ms: 700, dx: -140 })
+    await fit([stageBtn(), sec('fill')], { ms: 700 })
     await click(byText('.bm-seg-item', 'Shader'))
     await sleep(350)
     await click($('#sec-fill .bm-select-btn'))
