@@ -12,12 +12,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run registry && tsc -b && vite build",
     "preview": "vite preview --port 4173 --strictPort",
     "typecheck": "tsc -b",
     "test": "vitest run",
     "e2e": "playwright test",
-    "exports": "vitest run --config vitest.exports.config.ts"
+    "exports": "vitest run --config vitest.exports.config.ts",
+    "registry": "vitest run --config vitest.registry.config.ts"
   },
   "dependencies": {
     "react": "19.1.0",

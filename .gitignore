@@ -13,3 +13,4 @@ scripts/export-check/shadcn/items
 scripts/export-check/html
 scripts/export-check/html-dist
 parity-out
+public/r

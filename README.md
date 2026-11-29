@@ -16,6 +16,16 @@ The default is a clean frosted-glass button: a lit rim, a sheen across the top, 
 - **Share, undo, shortcuts.** The URL carries the whole document (deflated into the hash). Undo folds a drag into one step. Shortcuts follow Figma where Figma has one: ⌘Z, ⇧⌘Z, ⌘D, ⌘\\, ⌘L, ⇧0, ⇧1, plus 1 to 6 to pin a state and 0 to go live. Press ? for the list.
 - **Phone.** Under 760 px the inspector is a bottom sheet with three snap points.
 
+## Install a preset in one command
+
+Every preset is served as a shadcn registry item from the live site, built from the same exporter as the canvas:
+
+```bash
+npx shadcn@latest add https://captain-buttons.vercel.app/r/glass.json
+```
+
+The others are `paper`, `jelly`, `dither`, `liquid-metal`, `deploy` and `print`; the index is at [`/r/registry.json`](https://captain-buttons.vercel.app/r/registry.json). Your own designs export the same item from the Export panel.
+
 ## Export targets
 
 | Target | What you get | Checked by |
@@ -39,6 +49,7 @@ Every number below comes from CI (GitHub Actions, ubuntu-24.04, 4 vCPU, Chromium
 | Exports that build in a clean project with zero edits | every preset × React + Tailwind, React + CSS, HTML, shadcn |
 | Export vs canvas, pixel difference | 0 in all 84 comparisons (7 presets × 3 states × 4 targets) |
 | axe (WCAG 2.2 AA) | 0 violations, light and dark, every state, export panel, phone |
+| Shader runtime, gzipped | 2.8 KB (budget 3.5 KB, checked in CI); every exported component stays under 6 KB gzipped |
 
 ## Develop
 
@@ -60,5 +71,16 @@ bash scripts/export-check.sh && PARITY=1 npx playwright test e2e/parity.spec.ts
 - `src/shaders`: the shader library and the runtime (`runtime.js`, plain JS so it ships as-is in exports).
 - `src/export`: Tailwind, React, HTML, shadcn and prompt printers.
 - `src/app`, `src/ui`: the workspace. Its own UI reads the shared `--captain-*` tokens from [composer](https://github.com/jawadjalal/composer/blob/main/TOKENS.md); the buttons you make never do.
+
+## Built with
+
+The app ships with no dependency but React. The shaders, springs, icons and exporters are written here. Checking and building lean on open source:
+
+- [React](https://react.dev) and [Vite](https://vite.dev)
+- [Tailwind CSS v4](https://tailwindcss.com) and the [shadcn CLI](https://ui.shadcn.com), used to build and install every export in CI
+- [Vitest](https://vitest.dev), [Playwright](https://playwright.dev) and [axe-core](https://github.com/dequelabs/axe-core) for tests and accessibility
+- [pixelmatch](https://github.com/mapbox/pixelmatch) for export-vs-canvas parity
+- [Instrument Sans](https://fonts.google.com/specimen/Instrument+Sans) and the other Google Fonts in the type picker
+- Reference points: Figma's inspector, Rive's state machines, uiverse.io and shadcn/ui
 
 MIT. Made by [Jawad Jalal](https://jawadjalal.com).
