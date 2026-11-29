@@ -109,12 +109,21 @@ await page.evaluate(() => {
     window.__done = true
   })
 })
+// frame 0 is the hero: step (unrecorded) until the film has put the camera on it
+for (let i = 0; i < 60 && !(await page.evaluate(() => !!window.__rolling)); i++) await step(dt)
+// DRY=1 steps the film without screenshots: the length and the smallest text, in seconds, not hours
+const DRY = !!process.env.DRY
+const text = []
 let f = 0
 let hold = -1
 const t0 = Date.now()
 for (; f < N; f++) {
   await step(dt)
-  await page.screenshot({ path: `${dir}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 })
+  if (!DRY) await page.screenshot({ path: `${dir}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93 })
+  if (f % 5 === 0) {
+    const m = await page.evaluate(() => window.__minText && window.__minText()).catch(() => null)
+    if (m) text.push({ f, t: +(f / fps).toFixed(2), ...m })
+  }
   if (hold < 0 && (await page.evaluate(() => !!window.__done))) hold = 6
   if (hold >= 0 && hold-- === 0) {
     f++
@@ -123,5 +132,8 @@ for (; f < N; f++) {
   if (f % 30 === 0) console.log('frame', f, '/', N, ((Date.now() - t0) / (f + 1)).toFixed(0), 'ms/frame')
 }
 writeFileSync(`${dir}/frames.txt`, String(f))
+writeFileSync(`${dir}/text.json`, JSON.stringify(text))
+const worst = text.reduce((a, b) => (b.px < a.px ? b : a), { px: Infinity })
+console.log('smallest text', JSON.stringify(worst), 'under 18px at', text.filter((x) => x.px < 18).length, 'samples')
 await browser.close()
 console.log('done', f, 'frames')
