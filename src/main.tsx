@@ -6,6 +6,7 @@ import { createStore } from './model/store'
 import './styles/captain-tokens.css'
 import './styles/base.css'
 import './styles/stage.css'
+import './styles/panels.css'
 
 const store = createStore()
 // a handle for the film and the e2e tests

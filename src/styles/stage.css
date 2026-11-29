@@ -49,7 +49,7 @@
   background-image: url('/backdrops/iss058e005282.jpg');
   background-position: 50% 70%;
 }
-.st[data-material='glass'] .st-photo {
+.st[data-photo] .st-photo {
   opacity: 1;
 }
 .st[data-material='glass'] {
@@ -61,12 +61,19 @@
 
 .st-stage {
   position: absolute;
-  inset: 0 0 76px;
+  inset: 0 0 118px;
   display: grid;
   place-items: center;
 }
 .st-zoom {
   transform-origin: 50% 50%;
+  transition:
+    scale 280ms cubic-bezier(0.2, 0, 0, 1),
+    translate 280ms cubic-bezier(0.2, 0, 0, 1);
+}
+.st[data-still] .st-frame,
+.st[data-still] .st-frame * {
+  transition: none !important;
 }
 .st-frame {
   position: relative;
@@ -95,13 +102,15 @@
     opacity 150ms cubic-bezier(0.2, 0, 0, 1),
     scale 150ms cubic-bezier(0.2, 0, 0, 1);
 }
-.st-zoom:has(.st-frame:hover) ~ .st-handles .st-corner,
-.st-zoom:has(.st-frame:hover) ~ .st-handles .st-edge,
-.st-handles:hover .st-corner,
-.st-handles:hover .st-edge,
-.st[data-dragging] .st-corner,
-.st[data-dragging] .st-edge {
+.st-stage[data-hover='fill'] .st-handles[data-show] span,
+.st-stage[data-hover='edge'] .st-handles[data-show] span,
+.st-handles[data-show]:hover span,
+.st[data-dragging='corner'] .st-handles span,
+.st[data-dragging='edge'] .st-handles span {
   opacity: 1;
+}
+.st-handles:not([data-show]) span {
+  pointer-events: none;
 }
 @media (hover: none) {
   .st-corner,
@@ -348,59 +357,6 @@
   scale: 0.97;
 }
 
-/* ---- press feel */
-.st-feel {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 8px);
-  padding: 10px 10px 8px;
-  border-radius: 10px;
-  background: var(--st-panel);
-  -webkit-backdrop-filter: blur(22px) saturate(1.6);
-  backdrop-filter: blur(22px) saturate(1.6);
-  box-shadow:
-    0 0 0 0.5px var(--st-panel-edge),
-    0 10px 30px -12px rgb(0 0 0 / 0.28);
-  animation: st-pop 160ms cubic-bezier(0.2, 0, 0, 1);
-}
-.st-feel svg {
-  display: block;
-  border-radius: 6px;
-  background: var(--st-sink);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1);
-  touch-action: none;
-  cursor: crosshair;
-}
-.st-feel-axis {
-  fill: none;
-  stroke: var(--st-ink-3);
-  stroke-width: 1;
-}
-.st-feel-curve {
-  fill: none;
-  stroke: var(--st-ink);
-  stroke-width: 2;
-  stroke-linecap: round;
-}
-.st-feel-handle {
-  fill: var(--st-handle-fill);
-  stroke: var(--st-handle-ink);
-  stroke-width: 2;
-  outline: none;
-  cursor: grab;
-}
-.st-feel-handle:focus-visible {
-  fill: var(--st-handle-ink);
-}
-.st-feel-read {
-  display: flex;
-  justify-content: space-between;
-  padding: 7px 2px 0;
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  color: var(--st-ink-2);
-}
-
 /* ---- export */
 .bm-export {
   position: fixed;
@@ -441,7 +397,7 @@
 
 @media (max-width: 640px) {
   .st-stage {
-    inset: 0 0 70px;
+    inset: 0 0 96px;
   }
   .st-bar {
     left: 8px;

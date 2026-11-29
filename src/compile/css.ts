@@ -1,6 +1,6 @@
 import type { StateName } from '../model/types'
 import type { Block, Compiled, El, MarkupNode } from './compile'
-import { PROPERTY_CSS, SPIN_KEYFRAMES } from './compile'
+import { KEYFRAMES, PROPERTY_CSS, SPIN_KEYFRAMES } from './compile'
 
 export const SPIN_VALUE = 'bm-spin 1s linear infinite'
 
@@ -24,6 +24,12 @@ const STATE_SEL: Record<Exclude<StateName, 'rest'>, string> = {
   press: ':active',
   disabled: ':disabled',
   loading: '[data-loading]',
+  success: '[data-success]',
+}
+
+/** @property rules and every @keyframes a button uses: what a page needs once, before the button's CSS. */
+export function globalsCss(c: Compiled): string {
+  return [PROPERTY_CSS, SPIN_KEYFRAMES, ...c.keyframes.map((k) => KEYFRAMES[k]!)].join('\n')
 }
 
 export function declValue(prop: string, value: string): string {
@@ -43,7 +49,8 @@ export interface CssOptions {
 
 export function emitCss(c: Compiled, opts: CssOptions = {}): string {
   const out: string[] = []
-  if (opts.globals !== false) out.push(PROPERTY_CSS, SPIN_KEYFRAMES)
+  if (opts.globals !== false) out.push(globalsCss(c))
+  const rootSel = selector(c.name, 'root')
   for (const b of c.blocks) {
     let sel = selector(c.name, b.el)
     const pseudo = b.pseudo ? `::${b.pseudo}` : ''
@@ -56,9 +63,12 @@ export function emitCss(c: Compiled, opts: CssOptions = {}): string {
       continue
     }
     const s = b.state
-    const real = `${sel}${STATE_SEL[s]}${pseudo}`
+    // a child in a state: it changes while the root is in that state
+    const child = b.el !== 'root' && b.el !== 'menu' && b.el !== 'group'
+    const real = child ? `${rootSel}${STATE_SEL[s]} ${sel}${pseudo}` : `${sel}${STATE_SEL[s]}${pseudo}`
+    const forced = child ? `${rootSel}[data-force="${s}"] ${sel}${pseudo}` : `${sel}[data-force="${s}"]${pseudo}`
     if (opts.preview) {
-      sel = `${real}, ${sel}[data-force="${s}"]${pseudo}`
+      sel = `${real}, ${forced}`
       out.push(`${sel} {\n${body(b)}\n}`)
     } else if (s === 'hover') {
       out.push(`@media (hover: hover) {\n${real} {\n${body(b)}\n}\n}`)
@@ -75,6 +85,7 @@ const escAttr = (s: string) => esc(s).replace(/"/g, '&quot;')
 export interface HtmlState {
   disabled?: boolean
   loading?: boolean
+  success?: boolean
 }
 
 /** Serialise the markup tree as HTML, indented. */
@@ -86,6 +97,7 @@ export function emitHtml(c: Compiled, node: MarkupNode = c.tree, depth = 0, st: 
     attrs['data-loading'] = ''
     attrs['aria-busy'] = 'true'
   }
+  if (node.el === 'root' && st.success) attrs['data-success'] = ''
   const a = Object.entries(attrs)
     .map(([k, v]) => (v === '' ? ` ${k}` : ` ${k}="${escAttr(v)}"`))
     .join('')
@@ -93,6 +105,10 @@ export function emitHtml(c: Compiled, node: MarkupNode = c.tree, depth = 0, st: 
   if (node.svg) return `${pad}<${node.tag}${a}>${node.svg}</${node.tag}>`
   if (!node.children.length) return `${pad}<${node.tag}${a}${dis}></${node.tag}>`
   const inline = node.children.every((k) => typeof k === 'string')
+  if (!inline && node.el === 'done') {
+    const inner = node.children.map((k) => (typeof k === 'string' ? esc(k) : emitHtml(c, k, 0, st))).join('')
+    return `${pad}<${node.tag}${a}>${inner}</${node.tag}>`
+  }
   if (inline) return `${pad}<${node.tag}${a}${dis}>${node.children.map((k) => esc(k as string)).join('')}</${node.tag}>`
   const inner = node.children
     .map((k) => (typeof k === 'string' ? `${pad}  ${esc(k)}` : emitHtml(c, k, depth + 1, st)))

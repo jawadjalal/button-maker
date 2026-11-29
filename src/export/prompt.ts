@@ -1,12 +1,10 @@
-import { compile, fillColor, radii, textGround } from '../compile/compile'
+import { compile, fillColor, radii, textGround, textShadow } from '../compile/compile'
 import { contrast } from '../compile/color'
-import { iconByName } from '../compile/icons'
+import { iconSvg } from '../compile/icons'
 import { motionCss } from '../compile/spring'
 import { shaderById } from '../shaders/library'
 import type { Design, Motion, StateName } from '../model/types'
 import { STATE_NAMES } from '../model/types'
-
-const r2 = (n: number) => +n.toFixed(2)
 
 function motionText(m: Motion): string {
   if (m.kind === 'ease') return `cubic-bezier(${m.curve.join(', ')}) over ${m.duration} ms`
@@ -21,6 +19,7 @@ const STATE_TRIGGER: Record<StateName, string> = {
   focus: 'on keyboard focus (:focus-visible)',
   disabled: 'when disabled',
   loading: 'while loading (data-loading, aria-busy="true")',
+  success: 'after the action worked (data-success)',
 }
 
 /** A spec precise enough that a coding agent rebuilds the same button without seeing it. */
@@ -71,41 +70,41 @@ export function promptFor(d: Design): string {
   if (b.sheen > 0) L.push(`- A glossy sheen (::after): white at ${Math.round(50 * b.sheen)}% at the top, ${Math.round(16 * b.sheen)}% at 44%, clear from 52% to 80%, ${Math.round(14 * b.sheen)}% at the bottom edge.`)
   if (b.pointerLight > 0) L.push(`- A light that follows the pointer: a radial gradient (${Math.round(d.shape.height * 1.5)}px circle, ${b.lightColor} at 55% fading to clear) centred on --bm-px / --bm-py, which a pointermove handler sets as percentages. Its opacity is ${b.pointerLight} × the state's light value.`)
   L.push('')
-  L.push('## Depth')
-  if (d.depth.shadow > 0) L.push(`- Drop shadow in ${d.depth.shadowColor}, three layers whose offsets and blurs scale with the state's lift: 0 1L 2L at ${r2(12 * d.depth.shadow)}%, 0 4L 10L -2L at ${r2(16 * d.depth.shadow)}%, 0 12L 28L -8L at ${r2(24 * d.depth.shadow)}% (L = lift, in px).`)
-  if (d.depth.bloom > 0) L.push(`- A bloom in the fill colour ${fillColor(f)}: 0 8L 26L -4px at ${Math.round(60 * d.depth.bloom)}%.`)
-  if (d.depth.inset > 0) L.push(`- Inset: a dark inner shadow at the bottom edge (${Math.round(20 * d.depth.inset)}%) and a 1px white inner highlight on top (${Math.round(40 * d.depth.inset)}%).`)
-  if (!d.depth.shadow && !d.depth.bloom && !d.depth.inset) L.push('- None: the button is flat.')
+  if (b.innerRim.opacity > 0) L.push(`- An inner rim: inset 0 0 0 1px ${b.innerRim.color} at ${Math.round(b.innerRim.opacity * 100)}%, as the last box-shadow layer.`)
+  L.push('')
+  L.push('## Shadows')
+  const sh = d.depth.shadows
+  if (!sh.length) L.push('- None at rest.')
+  for (const l of sh) L.push(`- ${l.inset ? 'Inner' : 'Drop'}: ${l.inset ? 'inset ' : ''}${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${l.color} at ${Math.round(l.opacity * 100)}%.`)
+  L.push('- States that change the shadows list the same layers in the same order, so box-shadow animates between them.')
   L.push('')
   L.push('## Type')
   const t = d.type
   const ratio = contrast(t.color, textGround(f))
   L.push(`- ${t.font}, weight ${t.weight}, ${t.size}px, letter-spacing ${t.tracking}em, line-height 1, ${t.case === 'none' ? 'case as typed' : `text-transform ${t.case === 'title' ? 'capitalize' : t.case + 'case'}`}, colour ${t.color} (${ratio.toFixed(1)}:1 against ${textGround(f)}).`)
   L.push(`- Label: "${d.content.label}".`)
+  if (t.effect !== 'none') L.push(`- Text effect "${t.effect}": text-shadow ${textShadow(d)}.`)
   if (d.content.layout !== 'label') {
-    const icon = iconByName(d.content.icon)
-    L.push(`- Icon "${d.content.icon}", ${d.icon.size}px, stroke ${d.icon.stroke}, round caps and joins, currentColor, 24×24 viewBox, path: \`${icon?.d ?? ''}\`.`)
+    const svg = iconSvg(d.content.icon, d.icon.stroke, d.content.iconSvg)
+    L.push(`- Icon ${d.content.icon === 'custom' ? '(your own)' : `"${d.content.icon}", a pixel glyph on a 9×9 grid (shape-rendering: crispEdges)`}, ${d.icon.size}px, currentColor, ${d.content.iconSide === 'start' ? 'before' : 'after'} the label, ${d.shape.gap}px gap. SVG: \`${svg}\``)
   }
   L.push('')
   L.push('## States')
-  L.push('Each state sets target values; the button animates to them with that state\'s own motion. Register these as `@property` <number> custom properties so they interpolate: --bm-scale, --bm-y, --bm-bright, --bm-light, --bm-lift, --bm-opacity, --bm-shader, --bm-ring, --bm-busy. The button uses `scale: var(--bm-scale)`, `translate: 0 calc(var(--bm-y) * 1px)`, `filter: brightness(var(--bm-bright))`, `opacity: var(--bm-opacity)`.')
+  L.push('Each state sets target values; the button animates to them with that state\'s own motion. Register these as `@property` <number> custom properties so they interpolate: --bm-scale, --bm-y, --bm-bright, --bm-light, --bm-opacity, --bm-shader, --bm-ring, --bm-busy, --bm-hide, --bm-done. The button uses `scale: var(--bm-scale)`, `translate: 0 calc(var(--bm-y) * 1px)`, `filter: brightness(var(--bm-bright))`, `opacity: var(--bm-opacity)`.')
   for (const s of STATE_NAMES) {
-    const { look, motion } = d.states[s]
-    const parts = [
-      `scale ${look.scale}`,
-      `y ${look.y}px`,
-      `brightness ${look.brightness}`,
-      `light ${look.light}`,
-      `lift ${look.lift}`,
-      `opacity ${look.opacity}`,
-      `shader ${look.shader}`,
-    ]
+    const { look, motion, patch } = d.states[s]
+    const parts = [`scale ${look.scale}`, `y ${look.y}px`, `brightness ${look.brightness}`, `light ${look.light}`, `opacity ${look.opacity}`, `shader ${look.shader}`]
+    if (patch.fill) parts.push(`fill ${patch.fill}`)
+    if (patch.text) parts.push(`label colour ${patch.text}`)
+    if (patch.shadows) parts.push(`box-shadow ${patch.shadows.map((l) => `${l.inset ? 'inset ' : ''}${l.x}px ${l.y}px ${l.blur}px ${l.spread}px ${l.color} ${Math.round(l.opacity * 100)}%`).join(', ')}`)
+    if (patch.micro.length) parts.push(`adds ${patch.micro.join(', ')}`)
     if (look.ring > 0) parts.push(`a 2px focus ring in the label colour at 3px offset (strength ${look.ring})`)
     L.push(`- **${s}**, ${STATE_TRIGGER[s]}: ${parts.join(', ')}. Motion: ${motionText(motion)}.`)
   }
-  L.push('- Loading: hide the icon and label (keep their width), show a 2px ring spinner in currentColor turning once a second.')
-  L.push('- Selector order (later wins): rest, hover inside @media (hover: hover), :focus-visible, :active, :disabled, [data-loading].')
-  L.push('- Under prefers-reduced-motion: every transition is instant and the spinner stops.')
+  L.push('- Small motions: spinner (a 2px ring turning once a second), dots (three dots rising in turn), progress (a soft band sweeping across), check (the success state shows a check and the done label), shine (a light band sweeps once on hover), nudge (the icon moves 3px on hover).')
+  L.push(`- Success: the label is replaced by ${d.states.success.patch.micro.includes('check') ? 'a check and ' : ''}"${d.content.doneLabel}", set with a data-success attribute.`)
+  L.push('- Selector order (later wins): rest, hover inside @media (hover: hover), :focus-visible, :active, :disabled, [data-loading], [data-success].')
+  L.push('- Under prefers-reduced-motion: every transition is instant and the small motions stop.')
   L.push('')
   L.push('## Accessibility')
   L.push('- A real <button type="button">. Keyboard focus must stay visible (the focus state above). Disabled uses the disabled attribute; loading sets aria-busy="true".')

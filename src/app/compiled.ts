@@ -1,7 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { compile, type Compiled } from '../compile/compile'
-import { emitCss } from '../compile/css'
-import { PROPERTY_CSS, SPIN_KEYFRAMES } from '../compile/compile'
+import { emitCss, globalsCss } from '../compile/css'
 import { fontHref } from '../compile/fonts'
 import type { Design } from '../model/types'
 
@@ -24,7 +23,7 @@ export function compiledFor(d: Design): { compiled: Compiled; css: string } {
 }
 
 export function useCanvasCss(designs: Design[]): string {
-  return useMemo(() => [PROPERTY_CSS, SPIN_KEYFRAMES, ...designs.map((d) => compiledFor(d).css)].join('\n'), [designs])
+  return useMemo(() => designs.map((d) => `${globalsCss(compiledFor(d).compiled)}\n${compiledFor(d).css}`).join('\n'), [designs])
 }
 
 /** Load each font a design uses, once. */
