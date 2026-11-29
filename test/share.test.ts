@@ -10,8 +10,8 @@ describe('share links', () => {
     const s = await encodeDoc(doc)
     expect(s).toMatch(/^[A-Za-z0-9_-]+$/)
     expect(await decodeDoc(s)).toEqual(doc)
-    // seven crafted presets fit in a link people can paste
-    expect(s.length).toBeLessThan(4000)
+    // one button fits in a short link
+    expect(s.length).toBeLessThan(1200)
   })
   it('reads the payload from the hash', () => {
     expect(hashPayload('#d=abc_-1')).toBe('abc_-1')
@@ -26,7 +26,7 @@ describe('validate', () => {
   it('fills holes from defaults and drops junk', () => {
     const d = validateDoc({ designs: [{ name: 7, shape: { height: 'tall', kind: 'pill' }, junk: 1 }] })!
     expect(d.designs[0]!.name).toBe('Glass')
-    expect(d.designs[0]!.shape.height).toBe(50)
+    expect(d.designs[0]!.shape.height).toBe(48)
     expect((d.designs[0] as unknown as Record<string, unknown>).junk).toBeUndefined()
   })
   it('ignores prototype keys', () => {

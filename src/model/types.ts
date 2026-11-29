@@ -17,6 +17,8 @@ export interface Corners {
 
 export interface Shape {
   kind: ShapeKind
+  /** Squircle corners are a superellipse (CSS corner-shape); round where a browser lacks it. */
+  corner: 'round' | 'squircle'
   /** Used by custom; the other kinds derive radii from height. */
   radii: Corners
   size: SizePreset
@@ -147,7 +149,6 @@ export interface Design {
 }
 
 export type Ground = 'light' | 'dark'
-export type Backdrop = 'type' | 'plain' | 'grid' | 'image'
 
 export interface Doc {
   designs: Design[]
@@ -155,14 +156,11 @@ export interface Doc {
 }
 
 export interface View {
-  /** The state the stage pins its button to; null lets you hover and press it. */
-  pinned: StateName | null
-  editing: StateName
   ground: Ground
-  backdrop: Backdrop
-  zoom: number
-  panel: 'design' | 'export'
-  theme: 'light' | 'dark'
+  /** Which popover is open over the bar. */
+  open: null | 'feel' | 'export'
+  /** True once you have dragged the shape: switching material then keeps it. */
+  shaped: boolean
 }
 
 export const STATE_NAMES: StateName[] = ['rest', 'hover', 'press', 'focus', 'disabled', 'loading']

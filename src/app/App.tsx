@@ -1,477 +1,437 @@
-import { useCallback, useEffect, useRef, useState, type PointerEvent as RPE, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPE } from 'react'
 import type { Store } from '../model/store'
 import { useStore } from '../model/store'
-import { decodeDoc, hashPayload, shareUrl } from '../model/share'
+import { decodeDoc, hashPayload } from '../model/share'
 import { validateDoc } from '../model/validate'
-import { STATE_NAMES } from '../model/types'
-import { exportFiles } from '../export/files'
-import { useCanvasCss, useFonts } from './compiled'
-import { Canvas, ZOOMS } from './Canvas'
-import { Layers } from './Layers'
-import { Inspector } from './Inspector'
-import { ExportPanel } from './ExportPanel'
-import { stage } from './MotionEditor'
-import { Icon, Mark } from '../ui/Icon'
-import { Segmented } from '../ui/controls'
+import type { Corners, Design } from '../model/types'
+import { MATERIALS, SIZES, material, pressOf, withPress, type MaterialId, type SizeId } from '../model/presets'
+import { classOf } from '../compile/css'
+import { fontByName } from '../compile/fonts'
+import { compiledFor, useCanvasCss, useFonts } from './compiled'
+import { ButtonPreview } from './Preview'
+import { ExportSheet } from './ExportPanel'
+import { Feel } from './Feel'
 
-const SAVE_KEY = 'button-maker:doc'
+const SAVE_KEY = 'button-maker:v2'
+type CornerId = keyof Corners
+const CORNERS: CornerId[] = ['tl', 'tr', 'br', 'bl']
+type EdgeId = 'l' | 'r' | 't' | 'b'
+const EDGES: EdgeId[] = ['l', 'r', 't', 'b']
 
-const isTyping = (t: EventTarget | null) =>
-  t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) && (t as HTMLInputElement).type !== 'range'
+const isTyping = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-function useMedia(q: string) {
-  const [m, setM] = useState(() => window.matchMedia(q).matches)
-  useEffect(() => {
-    const mq = window.matchMedia(q)
-    const on = () => setM(mq.matches)
-    mq.addEventListener('change', on)
-    return () => mq.removeEventListener('change', on)
-  }, [q])
-  return m
+/** Where the corner's handle sits on its curve: the 45° point, inset from the corner by r times this. */
+const inset = (d: Design) => (d.shape.corner === 'squircle' ? 1 - 2 ** -0.25 : 1 - Math.SQRT1_2)
+
+const materialOf = (d: Design): MaterialId => (MATERIALS.find((m) => m.id === d.id)?.id ?? 'paper')
+
+const sizeOf = (d: Design): SizeId => {
+  const h = d.shape.height
+  return (Object.keys(SIZES) as SizeId[]).reduce((a, b) => (Math.abs(SIZES[b].height - h) < Math.abs(SIZES[a].height - h) ? b : a))
 }
 
-const SHORTCUTS: [string, string][] = [
-  ['⌘ Z', 'Undo'],
-  ['⇧ ⌘ Z', 'Redo'],
-  ['⌘ D', 'Duplicate the button'],
-  ['⌫', 'Delete the button'],
-  ['[  ]', 'Previous, next button'],
-  ['0', 'Live: hover and press it'],
-  ['1 to 6', 'Pin rest, hover, press, focus, disabled, loading'],
-  ['⌘ +  ⌘ −', 'Zoom in, out'],
-  ['⇧ 0', 'Actual size'],
-  ['⇧ 1', 'Fit'],
-  ['T', 'Light or dark ground'],
-  ['P', 'Play every state'],
-  ['⌘ E', 'Design or export'],
-  ['⇧ ⌘ C', 'Copy as prompt'],
-  ['⌘ L', 'Copy share link'],
-  ['⌘ \\', 'Hide the panels'],
-  ['?', 'These shortcuts'],
-]
+type Drag =
+  | { kind: 'corner'; id: CornerId; one: boolean }
+  | { kind: 'edge'; id: EdgeId; start: number; padX: number; height: number }
 
 export function App({ store }: { store: Store }) {
   const doc = useStore(store, (s) => s.doc)
   const view = useStore(store, (s) => s.view)
-  const canUndo = useStore(store, (s) => s.past.length > 0)
-  const canRedo = useStore(store, (s) => s.future.length > 0)
-  const css = useCanvasCss(doc.designs)
-  useFonts(doc.designs)
-  const phone = useMedia('(max-width: 760px)')
-  const [bare, setBare] = useState(false)
-  const [help, setHelp] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
-  const [image, setImage] = useState<string | null>(null)
-  const [sheet, setSheet] = useState<'peek' | 'half' | 'full'>('half')
-  const [sheetTab, setSheetTab] = useState<'design' | 'buttons' | 'export'>('design')
-  const fileInput = useRef<HTMLInputElement>(null)
-  const right = useRef<HTMLDivElement>(null)
+  const d = doc.designs.find((x) => x.id === doc.selected) ?? doc.designs[0]!
+  const css = useCanvasCss([d])
+  useFonts([d])
+  const { compiled } = compiledFor(d)
+  const mat = materialOf(d)
 
-  const say = useCallback((t: string) => {
-    setToast(t)
-    window.setTimeout(() => setToast((x) => (x === t ? null : x)), 1800)
-  }, [])
+  const stageRef = useRef<HTMLDivElement>(null)
+  const frameRef = useRef<HTMLDivElement>(null)
+  const btnRef = useRef<HTMLButtonElement | null>(null)
+  const [stage, setStage] = useState({ w: 1200, h: 800 })
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const [readout, setReadout] = useState<null | { x: number; y: number; text: string }>(null)
+  const [editing, setEditing] = useState(false)
+  const [labelBox, setLabelBox] = useState<null | { left: number; top: number; width: number; height: number }>(null)
+  const [width, setWidth] = useState(160)
 
-  // restore: a shared link wins, then the last session, then the presets
+  // ---- doc in, doc out: a share link wins, then the last session
   useEffect(() => {
-    // the film starts from the presets, every time
-    if (new URLSearchParams(location.search).has('film')) return
     const payload = hashPayload()
-    if (payload) {
-      void decodeDoc(payload).then((d) => {
-        if (d) {
-          store.loadDoc(d)
-          say('Opened the shared design')
-        } else say('That link could not be read')
-      })
-      return
+    const take = (x: ReturnType<typeof validateDoc>) => {
+      if (!x) return
+      const one = x.designs.find((y) => y.id === x.selected) ?? x.designs[0]!
+      store.loadDoc({ designs: [one], selected: one.id })
     }
-    try {
-      const saved = localStorage.getItem(SAVE_KEY)
-      const d = saved ? validateDoc(JSON.parse(saved)) : null
-      if (d) store.loadDoc(d)
-    } catch {
-      /* storage blocked: start from the presets */
+    if (payload) void decodeDoc(payload).then(take)
+    else {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY)
+        if (raw) take(validateDoc(JSON.parse(raw)))
+      } catch {
+        /* private window: start fresh */
+      }
     }
-  }, [store, say])
-
+    document.documentElement.dataset.ready = ''
+  }, [store])
   useEffect(() => {
     const t = window.setTimeout(() => {
       try {
         localStorage.setItem(SAVE_KEY, JSON.stringify(doc))
       } catch {
-        /* storage full or blocked */
+        /* storage blocked */
       }
-    }, 400)
+    }, 300)
     return () => window.clearTimeout(t)
   }, [doc])
 
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', view.theme === 'dark')
-  }, [view.theme])
+  // ---- fit: a 48px button fills about 40% of the stage height; wide labels shrink to fit
+  useLayoutEffect(() => {
+    const el = stageRef.current!
+    const ro = new ResizeObserver(() => setStage({ w: el.clientWidth, h: el.clientHeight }))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  useLayoutEffect(() => {
+    const b = btnRef.current
+    if (b) setWidth(b.offsetWidth)
+  })
+  const forced = Number(new URLSearchParams(location.search).get('zoom')) || 0
+  const zoom = forced || clamp(Math.min((stage.h * 0.4) / 48, (stage.w * 0.82) / Math.max(width, 1)), 1, 12)
 
-  const share = useCallback(async () => {
-    const url = await shareUrl(store.get().doc)
-    history.replaceState(null, '', url)
-    try {
-      await navigator.clipboard.writeText(url)
-      say('Link copied')
-    } catch {
-      say('Link is in the address bar')
-    }
-  }, [store, say])
+  // ---- the label is edited in place: an input laid over the label's own box
+  useLayoutEffect(() => {
+    if (!editing) return setLabelBox(null)
+    const b = btnRef.current
+    const span = b?.querySelector<HTMLElement>(`.${classOf(compiled.name, 'label')}`)
+    if (!b || !span) return
+    setLabelBox({ left: b.offsetLeft + span.offsetLeft, top: b.offsetTop + span.offsetTop, width: span.offsetWidth, height: span.offsetHeight })
+  }, [editing, d, compiled.name])
 
-  const copyPrompt = useCallback(async () => {
-    const p = exportFiles(store.selected(), 'prompt')[0]!.content
-    try {
-      await navigator.clipboard.writeText(p)
-      say('Prompt copied')
-    } catch {
-      say('The browser blocked the clipboard')
-    }
-  }, [store, say])
-
-  const jump = useCallback(
-    (section: string) => {
-      if (store.get().view.panel !== 'design') store.view({ panel: 'design' })
-      if (phone) {
-        setSheetTab('design')
-        setSheet('full')
-      }
-      requestAnimationFrame(() => {
-        const el = document.getElementById(`sec-${section}`)
-        el?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-      })
+  const replaceWith = useCallback(
+    (next: Design) => {
+      store.loadDoc({ designs: [next], selected: next.id })
     },
-    [store, phone],
+    [store],
   )
 
-  // shortcuts, Figma's where Figma has one
+  /** A material on the current ground, keeping your label, feel and (once shaped) shape. */
+  const remake = useCallback(
+    (id: MaterialId, ground = view.ground, from = d) => {
+      let next = material(id, ground)
+      next.content = { ...next.content, label: from.content.label }
+      if (view.shaped || id === materialOf(from)) next.shape = structuredClone(from.shape)
+      const { depth, ms } = pressOf(from)
+      next = withPress(next, depth, ms)
+      return next
+    },
+    [d, view.ground, view.shaped],
+  )
+
+  const setMaterial = useCallback((id: MaterialId) => replaceWith(remake(id)), [remake, replaceWith])
+  const setGround = useCallback(
+    (g: 'light' | 'dark') => {
+      store.view({ ground: g })
+      replaceWith(remake(mat, g))
+    },
+    [store, remake, replaceWith, mat],
+  )
+  const setSize = useCallback(
+    (s: SizeId) => {
+      const z = SIZES[s]
+      store.edit((x) => {
+        const k = z.height / x.shape.height
+        for (const c of CORNERS) x.shape.radii[c] = Math.round(x.shape.radii[c] * k)
+        x.shape.height = z.height
+        x.shape.padX = Math.round(x.shape.padX * k)
+        x.type.size = Math.round(x.type.size * k)
+      })
+    },
+    [store],
+  )
+
+  // ---- keys: 1 to 4 material, T ground, E export, undo and redo
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
-      const k = e.key.toLowerCase()
-      if (mod && k === 'z' && !isTyping(e.target)) {
+      if (mod && e.key.toLowerCase() === 'z') {
         e.preventDefault()
-        if (e.shiftKey) store.redo()
-        else store.undo()
-        return
+        return e.shiftKey ? store.redo() : store.undo()
       }
-      if (mod && k === 'y' && !isTyping(e.target)) {
-        e.preventDefault()
-        store.redo()
-        return
-      }
-      if (mod && k === 'd') {
-        e.preventDefault()
-        store.duplicate()
-        return
-      }
-      if (mod && k === 'e') {
-        e.preventDefault()
-        store.view({ panel: store.get().view.panel === 'design' ? 'export' : 'design' })
-        if (phone) setSheetTab(store.get().view.panel === 'export' ? 'export' : 'design')
-        return
-      }
-      if (mod && e.shiftKey && k === 'c') {
-        e.preventDefault()
-        void copyPrompt()
-        return
-      }
-      if (mod && k === 'l') {
-        e.preventDefault()
-        void share()
-        return
-      }
-      if (mod && e.key === '\\') {
-        e.preventDefault()
-        setBare((b) => !b)
-        return
-      }
-      if (mod && (e.key === '=' || e.key === '+' || e.key === '-')) {
-        e.preventDefault()
-        const z = store.get().view.zoom
-        const i = ZOOMS.findIndex((x) => x >= z)
-        const n = e.key === '-' ? ZOOMS[Math.max(0, i - 1)] : ZOOMS[Math.min(ZOOMS.length - 1, (ZOOMS[i] === z ? i : i - 1) + 1)]
-        store.view({ zoom: n ?? z })
-        return
-      }
-      if (mod || e.altKey || isTyping(e.target)) return
-      if (e.shiftKey && e.code === 'Digit0') return store.view({ zoom: 1 })
-      if (e.shiftKey && e.code === 'Digit1') return store.view({ zoom: 2.5 })
-      if (e.key === '?') return setHelp((h) => !h)
-      if (e.key === 'Escape') return setHelp(false)
-      if (k === 't') return store.view({ ground: store.get().view.ground === 'light' ? 'dark' : 'light' })
-      if (k === 'p') return (document.querySelector('.bm-stagebar [aria-label^="Play"], .bm-stagebar [aria-label^="Stop"]') as HTMLButtonElement | null)?.click()
-      if (e.key === '0') return store.view({ pinned: null })
-      const n = parseInt(e.key, 10)
-      if (n >= 1 && n <= 6) {
-        const s = STATE_NAMES[n - 1]!
-        return store.view({ pinned: s, editing: s })
-      }
-      if (e.key === 'Backspace' || e.key === 'Delete') {
-        const a = document.activeElement as HTMLElement | null
-        if (!a || a === document.body || a.closest('.bm-layer-row')) store.remove()
-        return
-      }
-      if (e.key === '[' || e.key === ']') {
-        const s = store.get().doc
-        const i = s.designs.findIndex((d) => d.id === s.selected)
-        const next = s.designs[(i + (e.key === ']' ? 1 : -1) + s.designs.length) % s.designs.length]!
-        store.select(next.id)
-      }
+      if (isTyping(e.target) || mod || e.altKey) return
+      const n = Number(e.key)
+      if (n >= 1 && n <= MATERIALS.length) setMaterial(MATERIALS[n - 1]!.id)
+      else if (e.key === 't') setGround(view.ground === 'light' ? 'dark' : 'light')
+      else if (e.key === 'e') store.view({ open: view.open === 'export' ? null : 'export' })
+      else if (e.key === 'Escape') store.view({ open: null })
     }
     window.addEventListener('keydown', on)
-    document.documentElement.dataset.ready = ''
     return () => window.removeEventListener('keydown', on)
-  }, [store, share, copyPrompt, phone])
+  }, [store, setMaterial, setGround, view.ground, view.open])
 
-  // drop an image anywhere to see the button over it
-  const takeImage = (f: File | undefined) => {
-    if (!f || !f.type.startsWith('image/')) return
-    setImage((old) => {
-      if (old) URL.revokeObjectURL(old)
-      return URL.createObjectURL(f)
-    })
-    store.view({ backdrop: 'image' })
+  // ---- scroll on the button changes material, one step per flick
+  useEffect(() => {
+    const el = frameRef.current!
+    let acc = 0
+    let lock = 0
+    const on = (e: WheelEvent) => {
+      e.preventDefault()
+      const now = performance.now()
+      if (now < lock) return
+      acc += Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX
+      if (Math.abs(acc) < 40) return
+      const i = MATERIALS.findIndex((m) => m.id === mat)
+      const step = acc > 0 ? 1 : -1
+      acc = 0
+      lock = now + 320
+      setMaterial(MATERIALS[(i + step + MATERIALS.length) % MATERIALS.length]!.id)
+    }
+    el.addEventListener('wheel', on, { passive: false })
+    return () => el.removeEventListener('wheel', on)
+  }, [mat, setMaterial])
+
+  // ---- direct manipulation
+  const local = (e: { clientX: number; clientY: number }) => {
+    const r = frameRef.current!.getBoundingClientRect()
+    return { x: (e.clientX - r.left) / zoom, y: (e.clientY - r.top) / zoom, w: r.width / zoom, h: r.height / zoom }
   }
 
-  const panel = view.panel
-  const rightPanel = (
-    <>
-      <div className="bm-right-head">
-        <Segmented
-          label="Panel"
-          value={panel}
-          options={[
-            { value: 'design', label: 'Design' },
-            { value: 'export', label: 'Export' },
-          ]}
-          onChange={(v) => store.view({ panel: v })}
-        />
-      </div>
-      {panel === 'design' ? <Inspector store={store} /> : <ExportPanel store={store} />}
-    </>
-  )
+  const startCorner = (id: CornerId) => (e: RPE<HTMLElement>) => {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    setDrag({ kind: 'corner', id, one: e.altKey })
+    store.view({ shaped: true })
+  }
+  const startEdge = (id: EdgeId) => (e: RPE<HTMLElement>) => {
+    e.preventDefault()
+    e.currentTarget.setPointerCapture(e.pointerId)
+    const p = local(e)
+    setDrag({ kind: 'edge', id, start: id === 'l' || id === 'r' ? p.x : p.y, padX: d.shape.padX, height: d.shape.height })
+    store.view({ shaped: true })
+  }
+  const move = (e: RPE<HTMLElement>) => {
+    if (!drag) return
+    const p = local(e)
+    if (drag.kind === 'corner') {
+      const cx = drag.id === 'tl' || drag.id === 'bl' ? 0 : p.w
+      const cy = drag.id === 'tl' || drag.id === 'tr' ? 0 : p.h
+      const off = (Math.max(0, Math.abs(p.x - cx)) + Math.max(0, Math.abs(p.y - cy))) / 2
+      const max = Math.min(p.w, p.h) / 2
+      let r = off / inset(d)
+      if (r < 1.5) r = 0
+      if (r > max - 2) r = max
+      r = Math.round(clamp(r, 0, max))
+      store.edit((x) => {
+        x.shape.kind = 'custom'
+        if (drag.one) x.shape.radii[drag.id] = r
+        else x.shape.radii = { tl: r, tr: r, br: r, bl: r }
+      }, `corner:${drag.id}`)
+      setReadout({ x: e.clientX, y: e.clientY, text: `${r === max ? 'pill' : `radius ${r}`}${d.shape.corner === 'squircle' && r > 0 && r < max ? ', squircle' : ''}` })
+    } else {
+      const now = drag.id === 'l' || drag.id === 'r' ? p.x : p.y
+      const delta = (now - drag.start) * (drag.id === 'l' || drag.id === 't' ? -1 : 1)
+      if (drag.id === 'l' || drag.id === 'r') {
+        const padX = Math.round(clamp(drag.padX + delta, 6, 160))
+        store.edit((x) => void (x.shape.padX = padX), `edge:x`)
+        setReadout({ x: e.clientX, y: e.clientY, text: `padding ${padX}` })
+      } else {
+        const height = Math.round(clamp(drag.height + delta * 2, 24, 96))
+        store.edit((x) => {
+          x.shape.height = height
+          const max = height / 2
+          for (const c of CORNERS) x.shape.radii[c] = Math.min(x.shape.radii[c], max)
+        }, `edge:y`)
+        setReadout({ x: e.clientX, y: e.clientY, text: `height ${height}` })
+      }
+    }
+  }
+  const end = () => {
+    setDrag(null)
+    setReadout(null)
+  }
+  const toggleCorner = () => store.edit((x) => void (x.shape.corner = x.shape.corner === 'squircle' ? 'round' : 'squircle'))
+
+  // a quick click on the label types into it; holding the button just presses it
+  const down = useRef({ x: 0, y: 0, t: 0 })
+  const onBtnDown = (e: RPE<HTMLElement>) => {
+    down.current = { x: e.clientX, y: e.clientY, t: performance.now() }
+  }
+  const onBtnUp = (e: RPE<HTMLElement>) => {
+    const q = down.current
+    const quick = performance.now() - q.t < 320 && Math.hypot(e.clientX - q.x, e.clientY - q.y) < 4
+    const onLabel = (e.target as HTMLElement).closest(`.${classOf(compiled.name, 'label')}`)
+    if (quick && onLabel) setEditing(true)
+  }
+
+  const r = d.shape.radii
+  const k = inset(d)
+  const cornerPos = (c: CornerId) => {
+    const off = r[c] * k
+    return {
+      left: c === 'tl' || c === 'bl' ? off : undefined,
+      right: c === 'tr' || c === 'br' ? off : undefined,
+      top: c === 'tl' || c === 'tr' ? off : undefined,
+      bottom: c === 'bl' || c === 'br' ? off : undefined,
+    }
+  }
+  const labelClass = classOf(compiled.name, 'label')
+  const { depth, ms } = pressOf(d)
 
   return (
-    <div
-      className={`bm-app${bare ? ' is-bare' : ''}${phone ? ' is-phone' : ''}`}
-      onDragOver={(e) => e.preventDefault()}
-      onDrop={(e) => {
-        e.preventDefault()
-        takeImage(e.dataTransfer.files[0])
-      }}
-    >
+    <main className="st" data-theme={view.ground} data-ground={view.ground} data-material={mat} data-dragging={drag ? drag.kind : undefined}>
       <style>{css}</style>
-      <header className="bm-top">
-        <div className="bm-brand">
-          <Mark />
-          <h1>Button maker</h1>
-        </div>
-        <div className="bm-top-actions">
-          <button type="button" className="bm-ibtn" aria-label="Undo" title="Undo  ⌘Z" disabled={!canUndo} onClick={store.undo}>
-            <Icon name="undo" />
-          </button>
-          <button type="button" className="bm-ibtn" aria-label="Redo" title="Redo  ⇧⌘Z" disabled={!canRedo} onClick={store.redo}>
-            <Icon name="redo" />
-          </button>
-          <button type="button" className="bm-ibtn" aria-label="Copy share link" title="Copy share link  ⌘L" onClick={share}>
-            <Icon name="link" />
-          </button>
-          <button
-            type="button"
-            className="bm-ibtn"
-            aria-label={view.theme === 'light' ? 'Dark workspace' : 'Light workspace'}
-            onClick={() => store.view({ theme: view.theme === 'light' ? 'dark' : 'light' })}
-          >
-            <Icon name={view.theme === 'light' ? 'moon' : 'sun'} />
-          </button>
-          <button type="button" className="bm-ibtn" aria-label="Keyboard shortcuts" title="Shortcuts  ?" onClick={() => setHelp(true)}>
-            <Icon name="keyboard" />
-          </button>
-          <button
-            type="button"
-            className="bm-btn-ink"
-            onClick={() => {
-              store.view({ panel: 'export' })
-              if (phone) {
-                setSheetTab('export')
-                setSheet('full')
-              }
-            }}
-          >
-            export
-          </button>
-        </div>
-      </header>
-
-      {!phone && <Layers store={store} onJump={jump} />}
-
-      <Canvas
-        store={store}
-        imageUrl={image}
-        onPickImage={() => fileInput.current?.click()}
-      />
-
-      {!phone && (
-        <aside className="bm-right" ref={right} aria-label={panel === 'design' ? 'Inspector' : 'Export'}>
-          {rightPanel}
-        </aside>
+      {d.fill.kind === 'glass' && (
+        <style>{`.st-frame .${classOf(compiled.name, 'root')}{-webkit-backdrop-filter:blur(${(d.fill.glass.blur / zoom).toFixed(3)}px) saturate(${d.fill.glass.saturate});backdrop-filter:blur(${(d.fill.glass.blur / zoom).toFixed(3)}px) saturate(${d.fill.glass.saturate})}`}</style>
       )}
-
-      {phone && (
-        <Sheet
-          snap={sheet}
-          onSnap={setSheet}
-          tab={sheetTab}
-          onTab={(t) => {
-            setSheetTab(t)
-            if (t !== 'buttons') store.view({ panel: t })
-            if (sheet === 'peek') setSheet('half')
-          }}
-        >
-          {sheetTab === 'buttons' ? <Layers store={store} onJump={jump} /> : sheetTab === 'export' ? <ExportPanel store={store} /> : <Inspector store={store} />}
-        </Sheet>
-      )}
-
-      <input ref={fileInput} type="file" accept="image/*" hidden onChange={(e) => takeImage(e.target.files?.[0])} />
-
-      {help && <Shortcuts onClose={() => setHelp(false)} />}
-      <div className="bm-toast" role="status" aria-live="polite" data-on={toast ? '' : undefined}>
-        {toast}
-      </div>
-      <StageRefBridge />
-    </div>
-  )
-}
-
-/** Keeps the timeline's handle on the stage button current. */
-function StageRefBridge() {
-  useEffect(() => {
-    const find = () => (stage.el = document.querySelector('.bm-stage-zoom button') as HTMLButtonElement | null)
-    find()
-    const mo = new MutationObserver(find)
-    const host = document.querySelector('.bm-stage-zoom')
-    if (host) mo.observe(host, { childList: true, subtree: true })
-    return () => mo.disconnect()
-  }, [])
-  return null
-}
-
-function Shortcuts({ onClose }: { onClose: () => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null
-    box.current?.focus()
-    return () => prev?.focus()
-  }, [])
-  return (
-    <div className="bm-scrim" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div
-        ref={box}
-        className="bm-dialog-box"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sc-h"
-        tabIndex={-1}
-        onKeyDown={(e) => e.key === 'Escape' && onClose()}
-      >
-        <header>
-          <h2 id="sc-h">Shortcuts</h2>
-          <button type="button" className="bm-ibtn" aria-label="Close" onClick={onClose}>
-            <Icon name="close" />
-          </button>
-        </header>
-        <dl className="bm-keys">
-          {SHORTCUTS.map(([k, v]) => (
-            <div key={k}>
-              <dt>
-                <kbd>{k}</kbd>
-              </dt>
-              <dd>{v}</dd>
+      {editing && <style>{`.st-frame .${labelClass}{color:transparent}`}</style>}
+      <h1 className="bm-sr">Button maker</h1>
+      <div className="st-photo" aria-hidden="true" />
+      <div className="st-stage" ref={stageRef}>
+        <div className="st-zoom" style={{ scale: String(zoom), ['--inv' as string]: String(1 / zoom) }}>
+          <div className="st-frame" ref={frameRef} onPointerDown={onBtnDown} onPointerUp={onBtnUp}>
+            <ButtonPreview compiled={compiled} buttonRef={(el) => (btnRef.current = el)} />
+            {labelBox && (
+              <input
+                className="st-label-input"
+                aria-label="Label"
+                autoFocus
+                value={d.content.label}
+                spellCheck={false}
+                style={{
+                  ...labelBox,
+                  width: labelBox.width + 2,
+                  fontFamily: fontByName(d.type.font).stack,
+                  fontSize: d.type.size,
+                  fontWeight: d.type.weight,
+                  letterSpacing: `${d.type.tracking}em`,
+                  color: d.type.color,
+                  caretColor: d.type.color,
+                  textTransform: d.type.case === 'lower' ? 'lowercase' : d.type.case === 'upper' ? 'uppercase' : 'none',
+                }}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => store.edit((x) => void (x.content.label = e.target.value.slice(0, 48)), 'label')}
+                onBlur={() => setEditing(false)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur()
+                }}
+              />
+            )}
+            <div className="st-handles" aria-hidden="true">
+              {EDGES.map((id) => (
+                <span key={id} className="st-edge" data-edge={id} onPointerDown={startEdge(id)} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
+              ))}
+              {CORNERS.map((c) => (
+                <span
+                  key={c}
+                  className="st-corner"
+                  data-corner={c}
+                  data-active={drag?.kind === 'corner' && drag.id === c ? '' : undefined}
+                  style={cornerPos(c)}
+                  onPointerDown={startCorner(c)}
+                  onPointerMove={move}
+                  onPointerUp={end}
+                  onPointerCancel={end}
+                  onDoubleClick={toggleCorner}
+                />
+              ))}
             </div>
-          ))}
-        </dl>
+          </div>
+        </div>
+        {readout && (
+          <output className="st-readout" style={{ left: readout.x + 18, top: readout.y + 18 }}>
+            {readout.text}
+          </output>
+        )}
       </div>
-    </div>
-  )
-}
 
-/** The phone inspector: a sheet with three snap points, dragged by its handle. */
-function Sheet({
-  snap,
-  onSnap,
-  tab,
-  onTab,
-  children,
-}: {
-  snap: 'peek' | 'half' | 'full'
-  onSnap: (s: 'peek' | 'half' | 'full') => void
-  tab: 'design' | 'buttons' | 'export'
-  onTab: (t: 'design' | 'buttons' | 'export') => void
-  children: ReactNode
-}) {
-  const el = useRef<HTMLDivElement>(null)
-  const drag = useRef<{ y: number; h: number; t: number; last: number; v: number } | null>(null)
-  const heights = () => {
-    const vh = window.innerHeight
-    return { peek: 92, half: Math.round(vh * 0.5), full: Math.round(vh * 0.88) }
-  }
-  const down = (e: RPE) => {
-    const h = el.current!.getBoundingClientRect().height
-    drag.current = { y: e.clientY, h, t: performance.now(), last: e.clientY, v: 0 }
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-    el.current!.style.transition = 'none'
-  }
-  const move = (e: RPE) => {
-    const d = drag.current
-    if (!d) return
-    const now = performance.now()
-    d.v = (e.clientY - d.last) / Math.max(1, now - d.t)
-    d.t = now
-    d.last = e.clientY
-    const H = heights()
-    let h = d.h - (e.clientY - d.y)
-    // rubber-band past the ends
-    if (h > H.full) h = H.full + (h - H.full) * 0.25
-    if (h < H.peek) h = H.peek - (H.peek - h) * 0.25
-    el.current!.style.height = `${h}px`
-  }
-  const up = () => {
-    const d = drag.current
-    if (!d) return
-    drag.current = null
-    const H = heights()
-    const h = el.current!.getBoundingClientRect().height - d.v * 180
-    const pick = (['peek', 'half', 'full'] as const).reduce((a, b) => (Math.abs(H[b] - h) < Math.abs(H[a] - h) ? b : a))
-    el.current!.style.transition = ''
-    el.current!.style.height = ''
-    onSnap(pick)
-  }
-  return (
-    <section ref={el} className="bm-sheet" data-snap={snap} aria-label="Inspector">
-      <div className="bm-sheet-handle" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+      <nav className="st-bar" aria-label="Button">
+        <div className="st-mats" role="radiogroup" aria-label="Material">
+          {MATERIALS.map((m, i) => (
+            <button
+              key={m.id}
+              type="button"
+              role="radio"
+              aria-checked={m.id === mat}
+              aria-label={m.name}
+              title={`${m.name}  ${i + 1}`}
+              className="st-mat"
+              data-m={m.id}
+              onClick={() => setMaterial(m.id)}
+            >
+              <span />
+            </button>
+          ))}
+        </div>
         <button
           type="button"
-          className="bm-sheet-grip"
-          aria-label={snap === 'full' ? 'Lower the panel' : 'Raise the panel'}
-          onClick={() => onSnap(snap === 'full' ? 'half' : 'full')}
-        />
-      </div>
-      <div className="bm-sheet-tabs">
-        <Segmented
-          label="Panel"
-          value={tab}
-          options={[
-            { value: 'design', label: 'Design' },
-            { value: 'buttons', label: 'Buttons' },
-            { value: 'export', label: 'Export' },
-          ]}
-          onChange={onTab}
-        />
-      </div>
-      <div className="bm-sheet-body">{children}</div>
-    </section>
+          className="st-tool st-ground"
+          aria-label={view.ground === 'light' ? 'Dark ground' : 'Light ground'}
+          title="Ground  T"
+          onClick={() => setGround(view.ground === 'light' ? 'dark' : 'light')}
+        >
+          <GroundGlyph />
+        </button>
+        <div className="st-sizes" role="radiogroup" aria-label="Size">
+          {(Object.keys(SIZES) as SizeId[]).map((s) => (
+            <button key={s} type="button" role="radio" aria-checked={sizeOf(d) === s} className="st-tool st-size" onClick={() => setSize(s)}>
+              {s.toUpperCase()}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          className="st-tool st-feel-btn"
+          aria-label="Press feel"
+          aria-expanded={view.open === 'feel'}
+          title="Press feel"
+          onClick={() => store.view({ open: view.open === 'feel' ? null : 'feel' })}
+        >
+          <CurveGlyph />
+        </button>
+        <button type="button" className="st-export-btn" aria-expanded={view.open === 'export'} onClick={() => store.view({ open: view.open === 'export' ? null : 'export' })}>
+          Export
+        </button>
+        {view.open === 'feel' && (
+          <Feel
+            depth={depth}
+            ms={ms}
+            onChange={(dp, t) => {
+              const next = withPress(d, dp, t)
+              store.edit((x) => void (x.states = next.states), 'feel')
+            }}
+          />
+        )}
+      </nav>
+      {view.open === 'export' && <ExportSheet store={store} onClose={() => store.view({ open: null })} />}
+    </main>
+  )
+}
+
+/** Pixel glyphs, drawn on a 10x10 grid: a press curve, and a half-lit disc for the ground. */
+const px = (cells: [number, number][], k = 2) => cells.map(([x, y]) => `M${x * k} ${y * k}h${k}v${k}h-${k}z`).join('')
+
+// an ease-out: falls fast, settles, ends on the handle
+const CURVE: [number, number][] = [
+  [0, 1], [1, 1], [2, 2], [3, 3], [3, 4], [4, 5], [4, 6], [5, 7], [6, 7], [7, 8], [8, 8], [9, 8],
+]
+function CurveGlyph() {
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" shapeRendering="crispEdges">
+      <path d={px(CURVE)} fill="currentColor" opacity="0.55" />
+      <path d={px([[6, 7], [7, 7], [6, 8], [7, 8]])} fill="currentColor" />
+    </svg>
+  )
+}
+
+const DISC: [number, number][] = []
+for (let y = 0; y < 10; y++) for (let x = 0; x < 10; x++) if ((x - 4.5) ** 2 + (y - 4.5) ** 2 < 4.6 ** 2) DISC.push([x, y])
+function GroundGlyph() {
+  const lit = DISC.filter(([x]) => x >= 5)
+  // the dark half is dithered: every other cell
+  const dim = DISC.filter(([x, y]) => x < 5 && (x + y) % 2 === 0)
+  return (
+    <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true" shapeRendering="crispEdges">
+      <path d={px(lit)} fill="currentColor" />
+      <path d={px(dim)} fill="currentColor" opacity="0.7" />
+    </svg>
   )
 }

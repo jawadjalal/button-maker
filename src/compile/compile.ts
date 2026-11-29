@@ -185,7 +185,7 @@ export function compile(d: Design, name: string): Compiled {
   const hasIcon = d.content.layout !== 'label' && !!d.content.icon
   const hasLabel = d.content.layout !== 'icon'
   const font = fontByName(d.type.font)
-  const squircle = d.shape.kind === 'squircle'
+  const squircle = d.shape.kind === 'squircle' || d.shape.corner === 'squircle'
   const shaderOn = d.fill.kind === 'shader'
   const bw = d.border.width
   const blocks: Block[] = []

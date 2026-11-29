@@ -1,8 +1,9 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Store } from '../model/store'
 import { useStore } from '../model/store'
 import { TARGETS, exportFiles, type ExportFile, type Target } from '../export/files'
 import { slug } from '../compile/compile'
+import { shareUrl } from '../model/share'
 import { Icon } from '../ui/Icon'
 
 const KW =
@@ -37,7 +38,7 @@ export function highlight(src: string, lang: ExportFile['lang']): string {
   return out + esc(src.slice(last))
 }
 
-export function ExportPanel({ store }: { store: Store }) {
+export function ExportSheet({ store, onClose }: { store: Store; onClose: () => void }) {
   const d = useStore(store, (s) => s.doc.designs.find((x) => x.id === s.doc.selected) ?? s.doc.designs[0]!)
   const [target, setTarget] = useState<Target>('react-tailwind')
   const [file, setFile] = useState(0)
@@ -69,9 +70,21 @@ export function ExportPanel({ store }: { store: Store }) {
     }
   }
   const lines = f.content.split('\n').length
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => ref.current?.focus(), [])
+  const link = async () => copy(await shareUrl(store.get().doc), 'link')
 
   return (
-    <div className="bm-export">
+    <div className="bm-export" role="dialog" aria-label="Export" tabIndex={-1} ref={ref}>
+      <div className="bm-export-head">
+        <button type="button" className="bm-btn-quiet" onClick={link}>
+          <Icon name={copied === 'link' ? 'check' : 'link'} />
+          {copied === 'link' ? 'link copied' : 'copy link'}
+        </button>
+        <button type="button" className="bm-btn-quiet" aria-label="Close" onClick={onClose}>
+          <Icon name="close" />
+        </button>
+      </div>
       <div className="bm-tabs" role="tablist" aria-label="Export as">
         {TARGETS.map((t) => (
           <button

@@ -66,12 +66,11 @@ describe('exports', () => {
   })
 
   it('the prompt carries every number a rebuild needs', () => {
-    const d = designs[0]!
+    const d = designs.find((x) => x.fill.kind === 'glass')!
     const p = exportFiles(d, 'prompt')[0]!.content
     expect(p).toContain(`Height ${d.shape.height}px`)
-    expect(p).toContain('linear(')
     expect(p).toContain('backdrop-filter')
-    const metal = designs.find((x) => x.fill.kind === 'shader')!
-    expect(exportFiles(metal, 'prompt')[0]!.content).toContain('void main()')
+    const dither = designs.find((x) => x.fill.kind === 'shader')!
+    expect(exportFiles(dither, 'prompt')[0]!.content).toContain('void main()')
   })
 })

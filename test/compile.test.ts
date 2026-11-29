@@ -30,11 +30,11 @@ describe('compile', () => {
     expect(css).not.toContain('@media (hover: hover)')
   })
   it('markup: a real button, names for icon-only, a group for split', () => {
-    const glass = compile(all[0]!, 'g')
-    expect(emitHtml(glass)).toMatch(/^<button class="g" type="button">/)
-    const jelly = all.find((d) => d.content.layout === 'icon')!
-    expect(emitHtml(compile(jelly, 'j'))).toContain('aria-label="Quick action"')
-    const split = all.find((d) => d.content.layout === 'split')!
+    const paper = compile(all[0]!, 'g')
+    expect(emitHtml(paper)).toMatch(/^<button class="g" type="button">/)
+    const iconOnly = { ...all[0]!, content: { ...all[0]!.content, layout: 'icon' as const, label: 'Quick action' } }
+    expect(emitHtml(compile(iconOnly, 'j'))).toContain('aria-label="Quick action"')
+    const split = { ...all[0]!, content: { ...all[0]!.content, layout: 'split' as const } }
     const html = emitHtml(compile(split, 's'))
     expect(html).toContain('role="group"')
     expect(html).toContain('aria-haspopup="menu"')
@@ -51,6 +51,22 @@ describe('compile', () => {
       for (const t of cls.split(' ')) expect(t).not.toBe('')
       const count = c.blocks.filter((b) => b.el === 'root').reduce((n, b) => n + b.decls.filter(([p]) => p !== 'content').length, 0)
       expect(cls.split(' ').length).toBe(count)
+    }
+  })
+  it('squircle corners compile to corner-shape, round ones do not', () => {
+    const d = all[0]!
+    const sq = emitCss(compile({ ...d, shape: { ...d.shape, corner: 'squircle' } }, 'x'))
+    const rd = emitCss(compile({ ...d, shape: { ...d.shape, corner: 'round' } }, 'x'))
+    expect(sq).toContain('corner-shape: squircle')
+    expect(rd).not.toContain('corner-shape')
+  })
+  it('motion stays crisp: every state under 300 ms, press at 0.97', () => {
+    for (const d of all) {
+      for (const [name, s] of Object.entries(d.states)) {
+        expect(s.motion.kind, `${d.name} ${name}`).toBe('ease')
+        if (s.motion.kind === 'ease') expect(s.motion.duration, `${d.name} ${name}`).toBeLessThanOrEqual(300)
+      }
+      expect(d.states.press.look.scale).toBeGreaterThanOrEqual(0.96)
     }
   })
   it('names are safe identifiers', () => {

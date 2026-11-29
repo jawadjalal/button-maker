@@ -8,7 +8,7 @@ import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
  * and by each exported build; we screenshot the same 320 × 160 cell around the button
  * at rest, hover and press, under reduced motion so the shader clock is still.
  */
-const PRESETS = ['glass', 'paper', 'squircle', 'dither', 'metal', 'aurora', 'halftone']
+const PRESETS = ['paper', 'squircle', 'glass', 'dither']
 const TARGETS = {
   'react-tailwind': 'http://127.0.0.1:4174/',
   'react-css': 'http://127.0.0.1:4175/',

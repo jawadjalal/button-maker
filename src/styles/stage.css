@@ -1,0 +1,471 @@
+/* The stage: one button on a flat ground, shaped by hand, and one small bar. */
+
+:root {
+  --bm-well-r: 7px;
+  --bm-ctl-r: 5px;
+}
+
+.st {
+  --st-ground: #f7f8fa;
+  --st-ink: #111214;
+  --st-ink-2: #5d616b;
+  --st-ink-3: #a5a9b2;
+  --st-panel: rgb(255 255 255 / 0.74);
+  --st-panel-edge: rgb(17 18 20 / 0.08);
+  --st-sink: rgb(17 18 20 / 0.07);
+  --st-hover: rgb(17 18 20 / 0.05);
+  --st-handle-fill: #ffffff;
+  --st-handle-ink: #111214;
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--st-ground);
+  color: var(--st-ink);
+  font-family: 'Instrument Sans', var(--captain-font), system-ui, sans-serif;
+  transition: background-color 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+.st[data-ground='dark'] {
+  --st-ground: #111214;
+  --st-ink: #ecedef;
+  --st-ink-2: #9a9ea8;
+  --st-ink-3: #4a4d55;
+  --st-panel: rgb(28 29 33 / 0.72);
+  --st-panel-edge: rgb(255 255 255 / 0.08);
+  --st-sink: rgb(0 0 0 / 0.32);
+  --st-hover: rgb(255 255 255 / 0.06);
+  --st-handle-fill: #111214;
+  --st-handle-ink: #f7f8fa;
+}
+
+/* glass needs something real behind it: a photograph, never grey on grey */
+.st-photo {
+  position: absolute;
+  inset: 0;
+  background: url('/backdrops/iss039e012272.jpg') 70% 12% / max(170vw, 160vh) auto no-repeat;
+  opacity: 0;
+  transition: opacity 240ms cubic-bezier(0.2, 0, 0, 1);
+}
+.st[data-ground='dark'] .st-photo {
+  background-image: url('/backdrops/iss058e005282.jpg');
+  background-position: 50% 70%;
+}
+.st[data-material='glass'] .st-photo {
+  opacity: 1;
+}
+.st[data-material='glass'] {
+  --st-panel: rgb(255 255 255 / 0.62);
+}
+.st[data-material='glass'][data-ground='dark'] {
+  --st-panel: rgb(20 21 25 / 0.6);
+}
+
+.st-stage {
+  position: absolute;
+  inset: 0 0 76px;
+  display: grid;
+  place-items: center;
+}
+.st-zoom {
+  transform-origin: 50% 50%;
+}
+.st-frame {
+  position: relative;
+  display: inline-flex;
+  touch-action: none;
+}
+/* a wider hover zone, so the handles show before you reach the edge */
+.st-frame::before {
+  content: '';
+  position: absolute;
+  inset: calc(-28px * var(--inv));
+  z-index: -1;
+}
+
+.st-handles {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.st-corner,
+.st-edge {
+  position: absolute;
+  pointer-events: auto;
+  opacity: 0;
+  transition:
+    opacity 150ms cubic-bezier(0.2, 0, 0, 1),
+    scale 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.st-frame:hover .st-corner,
+.st-frame:hover .st-edge,
+.st[data-dragging] .st-corner,
+.st[data-dragging] .st-edge {
+  opacity: 1;
+}
+@media (hover: none) {
+  .st-corner,
+  .st-edge {
+    opacity: 1;
+  }
+}
+.st-corner {
+  width: calc(14px * var(--inv));
+  height: calc(14px * var(--inv));
+  margin: calc(-7px * var(--inv));
+  border-radius: 50%;
+  background: var(--st-handle-fill);
+  box-shadow:
+    0 0 0 calc(1.75px * var(--inv)) var(--st-handle-ink),
+    0 calc(2px * var(--inv)) calc(6px * var(--inv)) rgb(0 0 0 / 0.18);
+}
+.st-corner[data-corner='tl'],
+.st-corner[data-corner='br'] {
+  cursor: nwse-resize;
+}
+.st-corner[data-corner='tr'],
+.st-corner[data-corner='bl'] {
+  cursor: nesw-resize;
+}
+.st-corner:hover,
+.st-corner[data-active] {
+  scale: 1.3;
+}
+/* the edge grips sit on the edge itself; a transparent border makes them easy to catch */
+.st-edge {
+  border: calc(8px * var(--inv)) solid transparent;
+  background: var(--st-handle-ink) padding-box;
+  border-radius: calc(12px * var(--inv));
+}
+.st-edge[data-edge='l'],
+.st-edge[data-edge='r'] {
+  top: 50%;
+  width: calc(20px * var(--inv));
+  height: calc(36px * var(--inv));
+  margin-top: calc(-18px * var(--inv));
+  cursor: ew-resize;
+}
+.st-edge[data-edge='l'] {
+  left: calc(-10px * var(--inv));
+}
+.st-edge[data-edge='r'] {
+  right: calc(-10px * var(--inv));
+}
+.st-edge[data-edge='t'],
+.st-edge[data-edge='b'] {
+  left: 50%;
+  width: calc(36px * var(--inv));
+  height: calc(20px * var(--inv));
+  margin-left: calc(-18px * var(--inv));
+  cursor: ns-resize;
+}
+.st-edge[data-edge='t'] {
+  top: calc(-10px * var(--inv));
+}
+.st-edge[data-edge='b'] {
+  bottom: calc(-10px * var(--inv));
+}
+.st[data-dragging='corner'] .st-edge,
+.st[data-dragging='edge'] .st-corner {
+  opacity: 0;
+}
+
+.st-label-input {
+  position: absolute;
+  z-index: 6;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  line-height: 1;
+  min-width: 1ch;
+}
+
+.st-readout {
+  position: fixed;
+  z-index: 20;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: var(--st-handle-fill);
+  color: var(--st-handle-ink);
+  box-shadow:
+    0 0 0 0.5px rgb(0 0 0 / 0.12),
+    0 4px 14px -4px rgb(0 0 0 / 0.3);
+  font-size: 14px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* ---- the bar: five things, grouped by space, one filled primary */
+.st-bar {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  translate: -50% 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 5px;
+  border-radius: 10px;
+  background: var(--st-panel);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 0 0 0.5px var(--st-panel-edge),
+    0 10px 30px -12px rgb(0 0 0 / 0.28);
+}
+.st-mats,
+.st-sizes {
+  display: flex;
+  gap: 1px;
+}
+.st-mats {
+  margin-right: 8px;
+}
+.st-sizes {
+  margin: 0 4px;
+}
+.st-mat,
+.st-tool {
+  appearance: none;
+  border: 0;
+  outline: none;
+  display: grid;
+  place-items: center;
+  height: 34px;
+  min-width: 34px;
+  padding: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--st-ink-2);
+  transition:
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    color 150ms cubic-bezier(0.2, 0, 0, 1),
+    scale 160ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+.st-mat:hover,
+.st-tool:hover,
+.st-mat:focus-visible,
+.st-tool:focus-visible {
+  background: var(--st-hover);
+  color: var(--st-ink);
+}
+.st-mat:active,
+.st-tool:active {
+  scale: 0.97;
+}
+/* the chosen one sits in a recessed well */
+.st-mat[aria-checked='true'],
+.st-tool[aria-checked='true'],
+.st-tool[aria-expanded='true'] {
+  background: var(--st-sink);
+  color: var(--st-ink);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.12);
+}
+.st-size {
+  min-width: 28px;
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.st-mat > span {
+  display: block;
+  width: 20px;
+  height: 20px;
+  opacity: 0.8;
+  box-shadow: 0 0 0 1px var(--st-panel-edge);
+  transition: opacity 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+.st-mat[aria-checked='true'] > span,
+.st-mat:hover > span {
+  opacity: 1;
+}
+.st-mat[data-m='paper'] > span {
+  border-radius: 2px;
+  background: var(--st-ink);
+}
+.st-mat[data-m='squircle'] > span {
+  border-radius: 9px;
+  corner-shape: squircle;
+  background: color-mix(in srgb, var(--st-ink) 80%, var(--st-ground));
+}
+.st-mat[data-m='glass'] > span {
+  border-radius: 6px;
+  background: url('/backdrops/iss039e012272.jpg') 62% 30% / 120px auto;
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.6),
+    0 0 0 1px var(--st-panel-edge);
+}
+.st-mat[data-m='dither'] > span {
+  border-radius: 2px;
+  background: var(--st-ink)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='4' height='4' shape-rendering='crispEdges'%3E%3Cpath fill='%23a4a8b2' d='M0 0h1v1H0zM2 2h1v1H2z'/%3E%3C/svg%3E")
+    0 0 / 4px 4px;
+}
+
+.st-export-btn {
+  appearance: none;
+  border: 0;
+  outline: none;
+  height: 34px;
+  margin-left: 8px;
+  padding: 0 14px;
+  border-radius: 4px;
+  background: var(--st-ink);
+  color: var(--st-ground);
+  font-size: 14px;
+  font-weight: 550;
+  transition:
+    opacity 150ms cubic-bezier(0.2, 0, 0, 1),
+    scale 160ms cubic-bezier(0.3, 0, 0.2, 1);
+}
+.st-export-btn:hover,
+.st-export-btn:focus-visible {
+  opacity: 0.86;
+}
+.st-export-btn:active {
+  scale: 0.97;
+}
+
+/* ---- press feel */
+.st-feel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  padding: 10px 10px 8px;
+  border-radius: 10px;
+  background: var(--st-panel);
+  -webkit-backdrop-filter: blur(22px) saturate(1.6);
+  backdrop-filter: blur(22px) saturate(1.6);
+  box-shadow:
+    0 0 0 0.5px var(--st-panel-edge),
+    0 10px 30px -12px rgb(0 0 0 / 0.28);
+  animation: st-pop 160ms cubic-bezier(0.2, 0, 0, 1);
+}
+.st-feel svg {
+  display: block;
+  border-radius: 6px;
+  background: var(--st-sink);
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1);
+  touch-action: none;
+  cursor: crosshair;
+}
+.st-feel-axis {
+  fill: none;
+  stroke: var(--st-ink-3);
+  stroke-width: 1;
+}
+.st-feel-curve {
+  fill: none;
+  stroke: var(--st-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.st-feel-handle {
+  fill: var(--st-handle-fill);
+  stroke: var(--st-handle-ink);
+  stroke-width: 2;
+  outline: none;
+  cursor: grab;
+}
+.st-feel-handle:focus-visible {
+  fill: var(--st-handle-ink);
+}
+.st-feel-read {
+  display: flex;
+  justify-content: space-between;
+  padding: 7px 2px 0;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--st-ink-2);
+}
+
+/* ---- export */
+.bm-export {
+  position: fixed;
+  z-index: 30;
+  top: 16px;
+  right: 16px;
+  bottom: 84px;
+  width: min(460px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border-radius: 10px;
+  outline: none;
+  background: var(--captain-surface);
+  color: var(--captain-ink);
+  box-shadow:
+    0 0 0 0.5px var(--st-panel-edge),
+    0 20px 50px -20px rgb(0 0 0 / 0.35);
+  animation: st-pop 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+.bm-export-head {
+  display: flex;
+  justify-content: space-between;
+}
+.bm-code-well {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+@keyframes st-pop {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@media (max-width: 640px) {
+  .st-stage {
+    inset: 0 0 70px;
+  }
+  .st-bar {
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    translate: none;
+    justify-content: space-between;
+  }
+  .st-bar {
+    gap: 0;
+    padding: 4px;
+  }
+  .st-mats,
+  .st-sizes {
+    margin: 0;
+  }
+  .st-mat,
+  .st-tool {
+    min-width: 30px;
+  }
+  .st-size {
+    min-width: 24px;
+  }
+  .st-export-btn {
+    margin-left: 2px;
+    padding: 0 10px;
+  }
+  .bm-export {
+    top: auto;
+    left: 8px;
+    right: 8px;
+    bottom: 70px;
+    width: auto;
+    height: 70vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st *,
+  .st {
+    transition-duration: 0s !important;
+    animation: none !important;
+  }
+}
