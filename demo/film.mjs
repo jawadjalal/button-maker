@@ -11,6 +11,8 @@ const [BASE = 'http://127.0.0.1:4173/', DIR = 'f'] = process.argv.slice(2)
 const FPS = 30
 const DT = 1000 / FPS
 const DRY = !!process.env.DRY
+// START=n steps through the first n frames without saving them: re-render the tail of a take
+const START = +(process.env.START || 0)
 const EVERY = +(process.env.EVERY || 0)
 const ZOOM = 16.75 // a 40 px button fills 62% of 1080
 mkdirSync(DIR, { recursive: true })
@@ -202,7 +204,7 @@ const cut = async (what) => {
       const e = document.createElement('div')
       Object.assign(e.style, {
         position: 'fixed', inset: '0', zIndex: '100000', background: '#f7f8fa', color: '#111214', display: 'grid', placeContent: 'center',
-        gap: '26px', padding: '0 60px', font: '600 68px/1.1 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.035em',
+        gap: '26px', padding: '0 50px', whiteSpace: 'nowrap', font: '600 68px/1.1 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.035em',
       })
       e.innerHTML = '<div style="color:#8b8f99">npx shadcn add</div><div>https://captain-buttons.vercel.app/r/glass.json</div>'
       document.body.appendChild(e)
@@ -248,7 +250,7 @@ for (; f < N; f++) {
   }
   await flush()
   await step()
-  if (!DRY || (EVERY && f % EVERY === 0)) await page.screenshot({ path: `${DIR}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93, timeout: 0 })
+  if ((!DRY && f >= START) || (EVERY && f % EVERY === 0)) await page.screenshot({ path: `${DIR}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93, timeout: 0 })
   if (f % 30 === 0) console.log('frame', f, '/', N, ((Date.now() - t0) / (f + 1)).toFixed(0), 'ms/frame')
 }
 writeFileSync(`${DIR}/frames.txt`, String(f))
