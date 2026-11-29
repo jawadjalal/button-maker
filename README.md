@@ -26,6 +26,20 @@ The default is a clean frosted-glass button: a lit rim, a sheen across the top, 
 | shadcn | A `registry:ui` item; `npx shadcn@latest add ./item.json` | installed by the shadcn CLI, then built |
 | Prompt | A Markdown spec with every number, the springs as `linear()`, and the shader source | read by a person |
 
+## Measured
+
+Every number below comes from CI (GitHub Actions, ubuntu-24.04, 4 vCPU, Chromium with SwiftShader, so software WebGL and no GPU). A real GPU will do better; it has not been measured.
+
+| Check | Result |
+|---|---|
+| An inspector edit, input event to React commit, p95 | 4.5 ms with a shader running, 13.3 ms on glass (bar: 16 ms) |
+| Frame rate, shader running, nothing edited | 55.6 fps |
+| Frame rate, dragging a slider with a shader running | 44.4 fps |
+| Frame rate, dragging the blur slider on glass | 22 fps (software `backdrop-filter` re-rasters every frame) |
+| Exports that build in a clean project with zero edits | every preset × React + Tailwind, React + CSS, HTML, shadcn |
+| Export vs canvas, pixel difference | 0 in all 84 comparisons (7 presets × 3 states × 4 targets) |
+| axe (WCAG 2.2 AA) | 0 violations, light and dark, every state, export panel, phone |
+
 ## Develop
 
 ```bash
