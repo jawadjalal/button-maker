@@ -1,0 +1,51 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+concurrency: { group: ci-${{ github.ref }}, cancel-in-progress: true }
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit tests (includes a strict tsc pass over every React export)
+        run: npm test
+      - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Playwright, axe and the perf run
+        run: npm run e2e
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: e2e-results, path: test-results }
+
+  exports:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Build every export of every preset in clean projects (Tailwind v4, CSS, shadcn CLI)
+        run: bash scripts/export-check.sh
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: Export matches canvas, pixel for pixel
+        run: PARITY=1 npx playwright test e2e/parity.spec.ts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: parity-results, path: parity-out }

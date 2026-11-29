@@ -1,0 +1,169 @@
+/* Captain tokens 1.0, MIT. One set of CSS variables for the composer, the Captain sidebar and the transcript.
+   The spec is TOKENS.md. Light is the default; dark applies under .dark or [data-theme="dark"] on any ancestor,
+   and [data-theme="system"] follows the OS. Every selector is wrapped in :where(), so any app rule overrides it. */
+
+@property --captain-glass { syntax: "<number>"; inherits: true; initial-value: .6; }
+@property --captain-depth { syntax: "<number>"; inherits: true; initial-value: .6; }
+
+:where(:root, .light, [data-theme="light"]) {
+  /* colour: grounds and ink */
+  --captain-ground: #F6F7F9;
+  --captain-surface: #FFFFFF;
+  --captain-band: #F3F4F6;
+  --captain-ink: #111214;
+  --captain-ink-2: #4F535B;
+  --captain-ink-3: #696E77;
+  --captain-rim: rgba(17, 18, 20, .10);
+  --captain-rim-strong: rgba(17, 18, 20, .18);
+  --captain-rim-soft: rgba(17, 18, 20, .06);
+  --captain-hover: rgba(17, 18, 20, .05);
+  --captain-press: rgba(17, 18, 20, .085);
+  --captain-scrim: rgba(17, 18, 20, .32);
+
+  /* colour: actions and state */
+  --captain-accent: #2E5BFF;
+  --captain-accent-ink: color-mix(in srgb, var(--captain-accent) 84%, #000);
+  --captain-accent-tint: color-mix(in srgb, var(--captain-accent) 12%, transparent);
+  --captain-primary: #111214;
+  --captain-primary-ink: #FFFFFF;
+  --captain-danger: #C4321F;
+  --captain-success: #1A7A43;
+  --captain-warning: #985800;
+
+  /* colour: agent types (marks, lanes, cells) */
+  --captain-type-captain: #111214;
+  --captain-type-build: #0E7C86;
+  --captain-type-design: #C2410C;
+  --captain-type-tests: #1E8A4C;
+  --captain-type-review: #2E5BFF;
+  --captain-type-research: #6B4BD6;
+  --captain-type-security: #A63A9C;
+  --captain-type-docs: #8A6A12;
+  --captain-type-ship: #C98A0B;
+
+  /* material: glass and depth are 0..1 dials; the rest derive from them */
+  --captain-glass: .6;
+  --captain-depth: .6;
+  --captain-sink: rgba(17, 18, 20, calc(.018 + .03 * var(--captain-depth)));
+  --captain-sink-shadow: inset 0 1px 2px rgba(17, 18, 20, calc(.11 * var(--captain-depth))), 0 1px 0 rgba(255, 255, 255, calc(.95 * var(--captain-depth)));
+  --captain-raise: 0 1px 2px rgba(17, 18, 20, .08), 0 0 0 1px rgba(17, 18, 20, .06);
+  --captain-highlight: rgba(255, 255, 255, .95);
+  --captain-shadow: 0 1px 1.5px rgba(17, 18, 20, .07), 0 16px 36px rgba(17, 18, 20, .11);
+  --captain-shadow-menu: 0 1px 2px rgba(17, 18, 20, .07), 0 14px 36px rgba(17, 18, 20, .14);
+  --captain-blur: calc(var(--captain-glass) * 24px);
+
+  color-scheme: light;
+}
+
+:where(.dark, [data-theme="dark"]) {
+  --captain-ground: #0E0F11;
+  --captain-surface: #24252B;
+  --captain-band: #1B1C20;
+  --captain-ink: #ECEDEF;
+  --captain-ink-2: #B0B4BC;
+  --captain-ink-3: #989CA5;
+  --captain-rim: rgba(255, 255, 255, .13);
+  --captain-rim-strong: rgba(255, 255, 255, .2);
+  --captain-rim-soft: rgba(255, 255, 255, .055);
+  --captain-hover: rgba(255, 255, 255, .06);
+  --captain-press: rgba(255, 255, 255, .10);
+  --captain-scrim: rgba(0, 0, 0, .55);
+  --captain-accent-ink: color-mix(in srgb, var(--captain-accent) 42%, #fff);
+  --captain-accent-tint: color-mix(in srgb, var(--captain-accent) 24%, transparent);
+  --captain-primary: #ECEDEF;
+  --captain-primary-ink: #111214;
+  --captain-danger: #FF8A75;
+  --captain-success: #3DBB6E;
+  --captain-warning: #E0A040;
+  --captain-type-captain: #ECEDEF;
+  --captain-sink: rgba(0, 0, 0, calc(.10 + .22 * var(--captain-depth)));
+  --captain-sink-shadow: inset 0 1px 2px rgba(0, 0, 0, calc(.55 * var(--captain-depth))), 0 1px 0 rgba(255, 255, 255, calc(.07 * var(--captain-depth)));
+  --captain-raise: 0 1px 2px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .06);
+  --captain-highlight: rgba(255, 255, 255, .16);
+  --captain-shadow: 0 1px 1px rgba(0, 0, 0, .45), 0 14px 34px rgba(0, 0, 0, .5);
+  --captain-shadow-menu: 0 1px 2px rgba(0, 0, 0, .45), 0 16px 40px rgba(0, 0, 0, .55);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :where([data-theme="system"]) {
+    --captain-ground: #0E0F11;
+    --captain-surface: #24252B;
+    --captain-band: #1B1C20;
+    --captain-ink: #ECEDEF;
+    --captain-ink-2: #B0B4BC;
+    --captain-ink-3: #989CA5;
+    --captain-rim: rgba(255, 255, 255, .13);
+    --captain-rim-strong: rgba(255, 255, 255, .2);
+    --captain-rim-soft: rgba(255, 255, 255, .055);
+    --captain-hover: rgba(255, 255, 255, .06);
+    --captain-press: rgba(255, 255, 255, .10);
+    --captain-scrim: rgba(0, 0, 0, .55);
+    --captain-accent-ink: color-mix(in srgb, var(--captain-accent) 42%, #fff);
+    --captain-accent-tint: color-mix(in srgb, var(--captain-accent) 24%, transparent);
+    --captain-primary: #ECEDEF;
+    --captain-primary-ink: #111214;
+    --captain-danger: #FF8A75;
+    --captain-success: #3DBB6E;
+    --captain-warning: #E0A040;
+    --captain-type-captain: #ECEDEF;
+    --captain-sink: rgba(0, 0, 0, calc(.10 + .22 * var(--captain-depth)));
+    --captain-sink-shadow: inset 0 1px 2px rgba(0, 0, 0, calc(.55 * var(--captain-depth))), 0 1px 0 rgba(255, 255, 255, calc(.07 * var(--captain-depth)));
+    --captain-raise: 0 1px 2px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .06), 0 0 0 1px rgba(255, 255, 255, .06);
+    --captain-highlight: rgba(255, 255, 255, .16);
+    --captain-shadow: 0 1px 1px rgba(0, 0, 0, .45), 0 14px 34px rgba(0, 0, 0, .5);
+    --captain-shadow-menu: 0 1px 2px rgba(0, 0, 0, .45), 0 16px 40px rgba(0, 0, 0, .55);
+    color-scheme: dark;
+  }
+}
+
+/* theme-independent: type, space, radius, size, motion, layers */
+:where(:root) {
+  --captain-font: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --captain-font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --captain-text-xs: 12px;
+  --captain-text-sm: 13px;
+  --captain-text-md: 14px;
+  --captain-text-lg: 15px;
+  --captain-text-xl: 17px;
+  --captain-leading: 1.45;
+  --captain-leading-tight: 1.25;
+  --captain-weight: 400;
+  --captain-weight-strong: 500;
+  --captain-tracking: .003em;
+
+  --captain-space-1: 4px;
+  --captain-space-2: 8px;
+  --captain-space-3: 12px;
+  --captain-space-4: 16px;
+  --captain-space-5: 24px;
+  --captain-space-6: 32px;
+
+  --captain-radius: 12px;
+  --captain-radius-inner: max(3px, calc(var(--captain-radius) - 4px));
+  --captain-radius-chip: max(2px, calc(var(--captain-radius) - 7px));
+  --captain-radius-menu: max(4px, calc(var(--captain-radius) - 1px));
+
+  --captain-control: 30px;
+  --captain-control-touch: 44px;
+
+  --captain-ease: cubic-bezier(.2, .7, .2, 1);
+  --captain-ease-spring: cubic-bezier(.3, 1.4, .5, 1);
+  --captain-spring: linear(0, .009 1%, .035 2.1%, .141 4.6%, .281 7.1%, .438 10%, .592 13.2%, .723 16.6%, .83 20.4%, .907 24.5%, .959 28.9%, .99 33.6%, 1.006 38.7%, 1.012 44.5%, 1.01 51.7%, 1.003 62%, 1);
+  --captain-duration-fast: 120ms;
+  --captain-duration: 200ms;
+  --captain-duration-slow: 320ms;
+
+  --captain-z-menu: 1000;
+  --captain-z-sheet: 1100;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root) {
+    --captain-duration-fast: 0ms;
+    --captain-duration: 0ms;
+    --captain-duration-slow: 0ms;
+    --captain-spring: linear(0, 1);
+    --captain-ease-spring: linear;
+  }
+}

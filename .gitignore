@@ -1,0 +1,15 @@
+node_modules
+dist
+.export-check
+test-results
+playwright-report
+*.log
+.vercel
+scripts/export-check/*/node_modules
+scripts/export-check/*/dist
+scripts/export-check/*/src/components
+scripts/export-check/*/src/main.tsx
+scripts/export-check/shadcn/items
+scripts/export-check/html
+scripts/export-check/html-dist
+parity-out
