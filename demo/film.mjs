@@ -1,5 +1,5 @@
 // The film: the real app, driven by real mouse and keyboard input, one frame at a time.
-// 1152 x 648 CSS px at 2.35x; the encode crops the 818 x 460 working area (button, panel, strip) to 1920 x 1080.
+// 1152 x 648 CSS px at 2.35x; the encode scales the whole frame (button, panel, strip, bar) to 1920 x 1080.
 // Runs on a render box, never the Mac. Needs Playwright 1.56+ (Chromium with corner-shape).
 // usage: node film.mjs <base-url> <frames-dir>     DRY=1 skips screenshots; EVERY=n keeps every nth frame
 //
@@ -44,7 +44,8 @@ const CLOCK = () => {
         seen.set(a, now)
         a.pause()
       }
-      const t = now - seen.get(a)
+      // slow-mo sets playbackRate on the animation; honour it, since currentTime is set by hand
+      const t = (now - seen.get(a)) * (a.playbackRate || 1)
       const tm = a.effect && a.effect.getComputedTiming()
       const total = tm ? tm.endTime : 0
       if (total !== Infinity && t >= total) {
@@ -133,7 +134,7 @@ const role = async (r, name) => {
 }
 await settle(20)
 await page.evaluate(() => document.fonts.ready)
-await page.evaluate(() => Promise.all(['600 34px "JetBrains Mono"', '500 40px "Fraunces"'].map((f) => document.fonts.load(f))))
+await page.evaluate(() => Promise.all(['600 36px "JetBrains Mono"', '500 40px "Fraunces"'].map((f) => document.fonts.load(f))))
 
 // off camera: Squircle, lifted shadows, the shadow panel open, the cursor already holding the light
 const BTN = '.st-frame > button'
@@ -156,6 +157,12 @@ const b = await box(BTN)
 const c = [b.x + b.width / 2, b.y + b.height / 2]
 const L = Math.hypot(pos[0] - c[0], pos[1] - c[1])
 const arc = (deg, k = 1) => [c[0] + Math.sin((deg * Math.PI) / 180) * L * k, c[1] - Math.cos((deg * Math.PI) / 180) * L * k]
+// the drag is already under way when the film starts: frame 0 has the shadow mid-swing
+for (let i = 1; i <= 6; i++) {
+  pos = arc(-3 * i, 1 + 0.01 * i)
+  await page.mouse.move(...pos)
+  await settle(1)
+}
 
 // ---- the timeline, in seconds
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2)
@@ -175,34 +182,29 @@ const T = [
   { t: 5.2, down: true },
   { t: 5.3, move: async () => [pos[0] - 46, pos[1] + 22], dur: 0.7 },
   { t: 6.2, up: true },
-  // 2. text: click the label, type, a serif, Sentence case, scrub the weight
+  // 2. text: click the label, type, a serif, Sentence case, then cut it into the surface
   ...click(6.6, () => at(LABEL, 0.5, 0.55), 0.6),
   { t: 7.6, type: 'ship it', every: 0.1 },
   { t: 8.5, key: 'Enter' },
   ...click(8.8, () => role('option', 'Fraunces'), 0.55),
   ...click(9.8, () => role('radio', 'Sentence'), 0.45),
-  { t: 10.7, move: () => role('slider', 'Weight'), dur: 0.45 },
-  { t: 11.25, down: true },
-  { t: 11.35, move: async () => [pos[0] + 64, pos[1]], dur: 0.75 },
-  { t: 12.25, up: true },
-  // 3. the press: pin it, open motion, pull the curve into an overshoot, add a ripple
+  ...click(10.7, () => role('radio', 'Engraved'), 0.5),
+  // 3. the press: pin it, open motion, pull the curve into an overshoot, then play it slowed down
   ...click(12.6, () => role('radio', /^Press/), 0.55),
   ...click(13.5, () => role('button', 'Motion'), 0.45),
   { t: 14.4, move: async () => { const h = await page.locator('.pn-curve-handle').nth(1).boundingBox(); return [h.x + h.width / 2, h.y + h.height / 2] }, dur: 0.5 },
   { t: 15.0, down: true },
   { t: 15.1, move: async () => { const s = await box('.pn-curve'); const k = s.width / 236; return [s.x + (14 + 0.32 * 208) * k, s.y + (150 - 28 - 1.45 * 94) * k] }, dur: 0.9 },
   { t: 16.15, up: true },
-  ...click(16.5, () => role('button', 'Ripple'), 0.5),
-  ...click(17.5, () => role('radio', /^Rest/), 0.5),
-  // and press it, twice
-  { t: 18.4, move: () => at(BTN, 0.8, 0.5), dur: 0.55 },
-  { t: 19.1, down: true },
-  { t: 19.65, up: true },
-  { t: 20.2, down: true },
-  { t: 20.7, up: true },
+  ...click(16.5, () => role('radio', /^Rest/), 0.5),
+  ...click(17.3, () => role('button', 'Slow-mo'), 0.5),
+  // the press, at a tenth of the speed, so the overshoot shows
+  { t: 18.2, move: () => at(BTN, 0.8, 0.5), dur: 0.55 },
+  { t: 18.9, down: true },
+  { t: 20.9, up: true },
   // the install command, held
-  { t: 21.4, cut: 'end' },
-  { t: 24.6, stop: true },
+  { t: 22.4, cut: 'end' },
+  { t: 25.4, stop: true },
 ]
 
 const cut = async (what) => {
@@ -211,10 +213,16 @@ const cut = async (what) => {
       document.getElementById('film-cursor').style.display = 'none'
       const e = document.createElement('div')
       Object.assign(e.style, {
-        position: 'fixed', inset: '0', zIndex: '100000', background: '#f7f8fa', color: '#111214', display: 'grid', placeContent: 'center',
-        gap: '16px', padding: '0 40px', whiteSpace: 'nowrap', font: '600 34px/1.15 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.03em',
+        position: 'fixed', inset: '0', zIndex: '100000', background: '#f7f8fa', color: '#111214',
       })
-      e.innerHTML = '<div style="color:#8b8f99">npx shadcn add</div><div>https://captain-buttons.vercel.app/r/depth.json</div>'
+      // the command as big as the frame allows: the URL runs nearly edge to edge
+      const card = document.createElement('div')
+      Object.assign(card.style, {
+        position: 'absolute', inset: '0', display: 'grid', placeContent: 'center',
+        gap: '18px', whiteSpace: 'nowrap', font: '600 36px/1.15 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.035em',
+      })
+      e.appendChild(card)
+      card.innerHTML = '<div style="color:#6b6f79">npx shadcn add</div><div>https://captain-buttons.vercel.app/r/depth.json</div>'
       document.body.appendChild(e)
     })
   }

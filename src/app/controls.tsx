@@ -15,6 +15,7 @@ export function Scrub({
   max = Infinity,
   step = 1,
   unit = '',
+  pct = false,
   k,
 }: {
   label: string
@@ -24,6 +25,8 @@ export function Scrub({
   max?: number
   step?: number
   unit?: string
+  /** Show a 0..1 value as a whole percent (and type it as one). */
+  pct?: boolean
   /** Coalescing key, so a scrub is one undo step. */
   k: string
 }) {
@@ -56,7 +59,8 @@ export function Scrub({
       set(value + d * step * (e.shiftKey ? 10 : 1))
     } else if (e.key === 'Enter') setTyping(true)
   }
-  const shown = `${+value.toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3)}${unit}`
+  // Values can be precise inside (the light handle turns layers by fractions); show what a person reads.
+  const shown = pct ? `${Math.round(value * 100)}%` : `${+round(value, step).toFixed(step >= 1 ? 0 : step >= 0.1 ? 1 : step >= 0.01 ? 2 : 3)}${unit}`
   return (
     <div
       className="pn-scrub"
@@ -78,11 +82,11 @@ export function Scrub({
           className="pn-scrub-input"
           autoFocus
           aria-label={label}
-          defaultValue={String(+value.toFixed(3))}
+          defaultValue={pct ? String(Math.round(value * 100)) : String(+value.toFixed(3))}
           onFocus={(e) => e.currentTarget.select()}
           onBlur={(e) => {
             const v = parseFloat(e.currentTarget.value)
-            if (Number.isFinite(v)) set(v)
+            if (Number.isFinite(v)) set(pct ? v / 100 : v)
             setTyping(false)
           }}
           onKeyDown={(e) => {

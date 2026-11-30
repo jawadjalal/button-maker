@@ -60,7 +60,7 @@ export function feelStates(depth = 0.97, ms = 160, hoverBright = 1.06): States {
   return {
     rest: { look: look({}), motion: ease(release), patch: emptyPatch() },
     hover: { look: look({ brightness: hoverBright, light: 1, shader: 1 }), motion: ease(150), patch: emptyPatch() },
-    press: { look: look({ scale: depth, brightness: +pressBright.toFixed(3), light: 0.7, shader: 1.3 }), motion: ease(ms, [0.3, 0, 0.2, 1]), patch: emptyPatch() },
+    press: { look: look({ scale: depth, brightness: +pressBright.toFixed(3), light: 0.7, shader: 1.3 }), motion: ease(ms, [0.23, 1, 0.32, 1]), patch: emptyPatch() },
     focus: { look: look({ brightness: hoverBright, light: 0.8, shader: 0.6 }), motion: ease(150), patch: emptyPatch() },
     loading: { look: look({ light: 0.2, shader: 0.4 }), motion: ease(200), patch: emptyPatch(['spinner']) },
     success: { look: look({}), motion: ease(220), patch: emptyPatch(['check']) },
@@ -218,7 +218,6 @@ function depthPreset(): Design {
   d.icon.size = 14
   setBaseShadows(d, [layer({ y: 1, blur: 2, opacity: 0.16 }), layer({ y: 8, blur: 16, spread: -4, opacity: 0.22 }), layer({ inset: true, y: 1, color: '#ffffff', opacity: 0.12 })])
   d.states.hover.patch.micro = ['shine', 'nudge']
-  d.states.press.patch.micro = ['ripple']
   d.states.press.patch.fill = '#101114'
   return d
 }

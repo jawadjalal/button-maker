@@ -39,6 +39,8 @@ function driver(page) {
     fill: (loc, text, what) => act(`type ${what} ${text}`, () => loc.fill(text)),
     /** A number: click the row, type the value, Enter. Three actions. */
     number: async (name, v) => {
+      // these read as percent in the panel, so a person types 20 for 0.2
+      if (PCT.has(name)) v = +(v * 100).toFixed(2)
       await act(`click ${name}`, () => page.getByRole('slider', { name, exact: true }).first().click())
       await act(`type ${v}`, () => page.keyboard.type(String(v)))
       await act('key Enter', () => page.keyboard.press('Enter'))
@@ -196,6 +198,8 @@ async function states(u, page, r) {
   }
   await u.click(page.getByRole('radio', { name: /^Rest/ }), 'back to rest')
 }
+
+const PCT = new Set(['Opacity', 'Scale', 'Brightness', 'Grain', 'Top light', 'Gloss', 'Inner rim', 'Pointer light', 'Tint amount', 'Saturate', 'Light amount'])
 
 /** Each recipe is the reference's computed style, nothing else. */
 const RECIPES = {

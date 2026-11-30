@@ -803,6 +803,11 @@ export function App({ store }: { store: Store }) {
         </Panel>
       )}
 
+      <p className="st-scale" title="The stage shows the button larger than it is: every number in a panel is its real size">
+        <span className="bm-sr">Shown at </span>×{zoom >= 3 ? Math.round(zoom) : +zoom.toFixed(1)}
+        <span className="bm-sr"> its real size</span>
+      </p>
+
       <StateStrip
         d={d}
         state={s}

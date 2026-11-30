@@ -419,17 +419,31 @@
   background: var(--st-hover);
   color: var(--st-ink);
 }
-.pn-preset-chip,
-.pn-layer-chip {
+/* A preset is a specimen: a white block on a cool grey well, so the shadow is the only difference. */
+.pn-preset-well {
+  display: flex;
+  justify-content: center;
+  width: 54px;
+  height: 50px;
+  padding-top: 8px;
+  border-radius: 4px;
+  background: #f0f1f4;
+  overflow: hidden;
+}
+.pn-preset-chip {
   display: block;
   width: 30px;
   height: 14px;
   border-radius: 3px;
-  background: #2a2c31;
+  background: #ffffff;
 }
-.st[data-ground='dark'] .pn-preset-chip,
-.st[data-ground='dark'] .pn-layer-chip {
-  background: #d8d9dd;
+.pn-layer-chip {
+  display: block;
+  width: 26px;
+  height: 12px;
+  margin-block: 3px 5px;
+  border-radius: 3px;
+  background: #ffffff;
 }
 
 .pn-layers {
@@ -658,6 +672,7 @@
 .sp-tool {
   display: grid;
   place-items: center;
+  white-space: nowrap;
   min-width: 32px;
   height: 30px;
   padding: 0 7px;
@@ -781,4 +796,16 @@
 /* ?film: panels land in place, no easing between frames */
 .st[data-film] .pn {
   transition: none;
+}
+
+/* How much larger than life the stage draws the button, so 14 px in a panel makes sense. */
+.st-scale {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  margin: 0;
+  font: 500 12px/1 'JetBrains Mono', ui-monospace, monospace;
+  color: var(--st-ink-2);
+  pointer-events: none;
+  z-index: 3;
 }

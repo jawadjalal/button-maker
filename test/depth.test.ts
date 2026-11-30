@@ -105,6 +105,7 @@ describe('states', () => {
 
   it('small motions compile with their keyframes and stop under reduced motion', () => {
     const d = make('depth')
+    d.states.press.patch.micro = ['ripple']
     const c = compile(d, 'x')
     expect(c.keyframes).toEqual(expect.arrayContaining(['bm-shine', 'bm-ripple']))
     const css = emitCss(c)

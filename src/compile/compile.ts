@@ -1,5 +1,5 @@
 import type { Design, Fill, ShadowLayer, StateName } from '../model/types'
-import { mix, rgba } from './color'
+import { luminance, mix, rgba } from './color'
 import { fontByName, fontHref } from './fonts'
 import { iconByName, iconPath, iconSvg } from './icons'
 import { motionCss } from './spring'
@@ -196,7 +196,12 @@ export function textShadow(d: Design): string | null {
     case 'shadow':
       return '0 1px 2px rgb(0 0 0 / 0.35)'
     case 'engraved':
-      return '0 1px 0 rgb(255 255 255 / 0.2), 0 -1px 0 rgb(0 0 0 / 0.45)'
+      // Cut into the surface, lit from above: the top lip of the cut falls into shade and the
+      // bottom lip catches light. Light text sits on a dark surface, so the shade leads there;
+      // on a light surface the light lip leads. Each lip is one device pixel on a 2x screen.
+      return luminance(d.type.color) > 0.5
+        ? '0 -0.5px 0 rgb(0 0 0 / 0.5), 0 0.5px 0 rgb(255 255 255 / 0.05)'
+        : '0 0.5px 0 rgb(255 255 255 / 0.6), 0 -0.5px 0 rgb(0 0 0 / 0.06)'
     case 'embossed':
       return '0 -1px 0 rgb(255 255 255 / 0.25), 0 1px 1px rgb(0 0 0 / 0.4)'
     default:

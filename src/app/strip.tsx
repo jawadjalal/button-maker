@@ -76,8 +76,8 @@ export function StateStrip({
       >
         <span className="sp-track-fill" />
       </div>
-      <button type="button" className="sp-tool sp-slow" aria-pressed={slow} title="Slow motion, ten times" onClick={() => onSlow(!slow)}>
-        Slow
+      <button type="button" className="sp-tool sp-slow" aria-pressed={slow} title="Play at a tenth of the speed" onClick={() => onSlow(!slow)}>
+        Slow-mo
       </button>
     </div>
   )

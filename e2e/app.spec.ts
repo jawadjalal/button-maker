@@ -275,7 +275,7 @@ test('motion: a curve per state, with a warning past 300 ms, and small motions',
   await page.mouse.down()
   await page.mouse.move(h.x + 40, h.y - 30, { steps: 5 })
   await page.mouse.up()
-  await expect.poll(() => button(page).evaluate((e) => getComputedStyle(e).transitionTimingFunction)).not.toContain('cubic-bezier(0.3, 0, 0.2, 1)')
+  await expect.poll(() => button(page).evaluate((e) => getComputedStyle(e).transitionTimingFunction)).not.toContain('cubic-bezier(0.23, 1, 0.32, 1)')
   await page.getByRole('button', { name: 'Ripple' }).click()
   expect((await design(page)).states.press!.patch.micro).toContain('ripple')
   await expect(page.locator('.st-frame > button [class$="__ripple"]')).toHaveCount(1)

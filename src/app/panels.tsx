@@ -66,7 +66,8 @@ export function Panel({
       className="pn"
       data-panel={name}
       aria-label={typeof title === 'string' ? title : name}
-      style={{ left, top }}
+      // never over the state strip: a tall panel scrolls inside the stage instead
+      style={{ left, top, maxHeight: bounds.h - pad * 2 }}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         if (e.key === 'Escape') {
@@ -99,10 +100,11 @@ export const panelTitle = (part: string, s: StateName) => {
 
 // ---- shadow
 
-/** Chips are small: draw their shadows at a third of the size so a 40px blur still reads on a 30px block. */
-const layerCss = (l: ShadowLayer, k = 0.35) =>
-  `${l.inset ? 'inset ' : ''}${+(l.x * k).toFixed(1)}px ${+(l.y * k).toFixed(1)}px ${+(l.blur * k).toFixed(1)}px ${+(l.spread * k).toFixed(1)}px ${rgba(l.color, Math.min(1, l.opacity * 1.6))}`
-const stackCss = (ls: ShadowLayer[]) => (ls.length ? ls.map((l) => layerCss(l)).join(', ') : 'none')
+/** Chips are small: draw their shadows at half size, a little stronger, so the shadow is the difference you see. */
+const layerCss = (l: ShadowLayer, k = 0.6, boost = 1.5) =>
+  `${l.inset ? 'inset ' : ''}${+(l.x * k).toFixed(1)}px ${+(l.y * k).toFixed(1)}px ${+(l.blur * k).toFixed(1)}px ${+(l.spread * k).toFixed(1)}px ${rgba(l.color, Math.min(1, l.opacity * boost))}`
+// a preset chip is tiny next to the button, so its shadow is drawn over three times as strong
+const stackCss = (ls: ShadowLayer[]) => (ls.length ? ls.map((l) => layerCss(l, 0.7, 3.4)).join(', ') : 'none')
 
 function lightWords(light: { x: number; y: number }): string {
   const deg = (Math.atan2(light.x, -light.y) * 180) / Math.PI
@@ -121,7 +123,9 @@ export function ShadowPanel({ d, store, s, sel, setSel }: { d: Design; store: St
       <div className="pn-presets" role="group" aria-label="Shadow presets">
         {SHADOW_PRESETS.map((p) => (
           <button key={p.id} type="button" className="pn-preset" onClick={() => applyShadowPreset(store, s, p.layers())}>
-            <span className="pn-preset-chip" style={{ boxShadow: stackCss(p.layers()) }} />
+            <span className="pn-preset-well" aria-hidden="true">
+              <span className="pn-preset-chip" style={{ boxShadow: stackCss(p.layers()) }} />
+            </span>
             {p.name}
           </button>
         ))}
@@ -154,7 +158,7 @@ export function ShadowPanel({ d, store, s, sel, setSel }: { d: Design; store: St
             onPointerUp={() => (drag.current = null)}
           >
             <span className="pn-grip" aria-hidden="true" />
-            <span className="pn-layer-chip" style={{ boxShadow: layerCss({ ...x, opacity: Math.max(x.opacity, 0.15) }) }} />
+            <span className="pn-layer-chip" style={{ boxShadow: `inset 0 0 0 1px rgb(0 0 0 / 0.07), ${layerCss({ ...x, opacity: Math.max(x.opacity, 0.12) }, 0.35, 2.6)}` }} />
             <span className="pn-layer-name">{x.inset ? 'Inner' : 'Drop'}</span>
             <span className="pn-layer-sum">
               {Math.round(x.x)} {Math.round(x.y)} {Math.round(x.blur)}
@@ -177,11 +181,11 @@ export function ShadowPanel({ d, store, s, sel, setSel }: { d: Design; store: St
       </Row>
       {l && (
         <div className="pn-grid">
-          <Scrub label="X" value={l.x} step={0.5} min={-80} max={80} k="x" onChange={(v) => set({ x: v }, 'x')} />
-          <Scrub label="Y" value={l.y} step={0.5} min={-80} max={80} k="y" onChange={(v) => set({ y: v }, 'y')} />
-          <Scrub label="Blur" value={l.blur} step={0.5} min={0} max={120} k="b" onChange={(v) => set({ blur: v }, 'b')} />
-          <Scrub label="Spread" value={l.spread} step={0.5} min={-60} max={40} k="s" onChange={(v) => set({ spread: v }, 's')} />
-          <Scrub label="Opacity" value={l.opacity} step={0.01} min={0} max={1} k="o" onChange={(v) => set({ opacity: v }, 'o')} />
+          <Scrub label="X" unit=" px" value={l.x} min={-80} max={80} k="x" onChange={(v) => set({ x: v }, 'x')} />
+          <Scrub label="Y" unit=" px" value={l.y} min={-80} max={80} k="y" onChange={(v) => set({ y: v }, 'y')} />
+          <Scrub label="Blur" unit=" px" value={l.blur} step={0.5} min={0} max={120} k="b" onChange={(v) => set({ blur: v }, 'b')} />
+          <Scrub label="Spread" unit=" px" value={l.spread} min={-60} max={40} k="s" onChange={(v) => set({ spread: v }, 's')} />
+          <Scrub label="Opacity" pct value={l.opacity} step={0.01} min={0} max={1} k="o" onChange={(v) => set({ opacity: v }, 'o')} />
           <Toggle label="Inner" on={l.inset} onChange={(v) => set({ inset: v }, 'i')} />
           <ColorField label="Colour" value={l.color} k="c" onChange={(v) => set({ color: v }, 'c')} />
         </div>
@@ -457,23 +461,23 @@ export function FillPanel({ d, store, s }: { d: Design; store: Store; s: StateNa
       {mode === 'glass' && (
         <div className="pn-grid">
           <ColorField label="Tint" value={fillIn(d, s)} k="gt" onChange={(v, k) => setFill(store, s, v, k)} />
-          <Scrub label="Tint amount" value={f.glass.opacity} min={0} max={0.7} step={0.01} k="go" onChange={(v) => store.edit((x) => void (x.fill.glass.opacity = v), 'glass:o')} />
+          <Scrub label="Tint amount" pct value={f.glass.opacity} min={0} max={0.7} step={0.01} k="go" onChange={(v) => store.edit((x) => void (x.fill.glass.opacity = v), 'glass:o')} />
           <Scrub label="Blur" value={f.glass.blur} min={0} max={48} unit=" px" k="gb" onChange={(v) => store.edit((x) => void (x.fill.glass.blur = v), 'glass:b')} />
-          <Scrub label="Saturate" value={f.glass.saturate} min={1} max={2.5} step={0.05} k="gs" onChange={(v) => store.edit((x) => void (x.fill.glass.saturate = v), 'glass:s')} />
+          <Scrub label="Saturate" pct value={f.glass.saturate} min={1} max={2.5} step={0.05} k="gs" onChange={(v) => store.edit((x) => void (x.fill.glass.saturate = v), 'glass:s')} />
         </div>
       )}
       {mode === 'dither' && (
         <div className="pn-grid">
           <ColorField label="Ink" value={String(sp.c0 ?? '#111214')} k="d0" onChange={(v, k) => store.edit((x) => void (x.fill.shader.params.c0 = v), k)} />
           <ColorField label="Light" value={String(sp.c1 ?? '#e8e4da')} k="d1" onChange={(v, k) => store.edit((x) => void (x.fill.shader.params.c1 = v), k)} />
-          <Scrub label="Light amount" value={Number(sp.bias ?? 0.5)} min={0} max={1} step={0.01} k="db" onChange={(v) => store.edit((x) => void (x.fill.shader.params.bias = v), 'd:bias')} />
+          <Scrub label="Light amount" pct value={Number(sp.bias ?? 0.5)} min={0} max={1} step={0.01} k="db" onChange={(v) => store.edit((x) => void (x.fill.shader.params.bias = v), 'd:bias')} />
           <Scrub label="Pixel" value={Number(sp.pixel ?? 1)} min={1} max={6} k="dp" onChange={(v) => store.edit((x) => void (x.fill.shader.params.pixel = v), 'd:px')} />
           <Scrub label="Scale" value={Number(sp.scale ?? 1.6)} min={0.3} max={4} step={0.05} k="ds" onChange={(v) => store.edit((x) => void (x.fill.shader.params.scale = v), 'd:scale')} />
           <Scrub label="Drift" value={Number(sp.speed ?? 0.4)} min={0} max={2} step={0.05} k="dv" onChange={(v) => store.edit((x) => void (x.fill.shader.params.speed = v), 'd:speed')} />
         </div>
       )}
       <div className="pn-grid">
-        <Scrub label="Grain" value={f.noise} min={0} max={0.6} step={0.01} k="fn" onChange={(v) => store.edit((x) => void (x.fill.noise = v), 'noise')} />
+        <Scrub label="Grain" pct value={f.noise} min={0} max={0.6} step={0.01} k="fn" onChange={(v) => store.edit((x) => void (x.fill.noise = v), 'noise')} />
       </div>
       <p className="pn-note">{mode === 'dither' ? 'Drag the button up or down for more light.' : 'Drag the button: up and down for lightness, sideways for hue.'}</p>
     </>
@@ -490,11 +494,11 @@ export function EdgePanel({ d, store }: { d: Design; store: Store }) {
       <div className="pn-grid">
         <Scrub label="Border" value={b.width} min={0} max={6} step={0.5} unit=" px" k="bw" onChange={(v) => set((x) => void (x.border.width = v), 'b:w')} />
         <ColorField label="Border colour" value={b.color} k="bc" onChange={(v, k) => set((x) => void (x.border.color = v), k)} />
-        <Scrub label="Top light" value={b.rim} min={0} max={1} step={0.01} k="br" onChange={(v) => set((x) => void (x.border.rim = v), 'b:rim')} />
-        <Scrub label="Gloss" value={b.sheen} min={0} max={1} step={0.01} k="bs" onChange={(v) => set((x) => void (x.border.sheen = v), 'b:sheen')} />
-        <Scrub label="Inner rim" value={b.innerRim.opacity} min={0} max={1} step={0.01} k="bo" onChange={(v) => set((x) => void (x.border.innerRim.opacity = v), 'b:io')} />
+        <Scrub label="Top light" pct value={b.rim} min={0} max={1} step={0.01} k="br" onChange={(v) => set((x) => void (x.border.rim = v), 'b:rim')} />
+        <Scrub label="Gloss" pct value={b.sheen} min={0} max={1} step={0.01} k="bs" onChange={(v) => set((x) => void (x.border.sheen = v), 'b:sheen')} />
+        <Scrub label="Inner rim" pct value={b.innerRim.opacity} min={0} max={1} step={0.01} k="bo" onChange={(v) => set((x) => void (x.border.innerRim.opacity = v), 'b:io')} />
         <ColorField label="Rim colour" value={b.innerRim.color} k="bic" onChange={(v, k) => set((x) => void (x.border.innerRim.color = v), k)} />
-        <Scrub label="Pointer light" value={b.pointerLight} min={0} max={1} step={0.01} k="bp" onChange={(v) => set((x) => void (x.border.pointerLight = v), 'b:pl')} />
+        <Scrub label="Pointer light" pct value={b.pointerLight} min={0} max={1} step={0.01} k="bp" onChange={(v) => set((x) => void (x.border.pointerLight = v), 'b:pl')} />
       </div>
       <p className="pn-note">Scroll on the edge for a thicker border. Drag the corners to round them.</p>
     </>
@@ -612,7 +616,7 @@ export function MotionPanel({ d, store, s }: { d: Design; store: Store; s: State
   const m = spec.motion
   const look = spec.look
   const ms = m.kind === 'ease' ? m.duration : motionCurve(m).duration
-  const slow = (s === 'hover' || s === 'press') && ms > 300
+  const slow = (s === 'hover' || s === 'press') && ms >= 300
   const setMotion = (next: Motion, key = 'motion') => store.edit((x) => void (x.states[s].motion = next), `${key}:${s}`)
   const setLook = (k: keyof typeof look, v: number) => store.edit((x) => void (x.states[s].look[k] = v), `look:${s}:${k}`)
   const micro = MICRO_FOR[s]
@@ -641,7 +645,7 @@ export function MotionPanel({ d, store, s }: { d: Design; store: Store; s: State
           ['ease', 'Curve'],
           ['spring', 'Spring'],
         ]}
-        onChange={(k) => setMotion(k === 'ease' ? ease(Math.min(ms, 300)) : spring(520, 30))}
+        onChange={(k) => setMotion(k === 'ease' ? ease(s === 'press' ? 160 : Math.min(ms, 240), [0.23, 1, 0.32, 1]) : spring(520, 30))}
       />
       <CurveEditor motion={m} onCurve={(c) => m.kind === 'ease' && setMotion({ ...m, curve: c }, 'curve')} />
       <div className="pn-grid">
@@ -656,14 +660,14 @@ export function MotionPanel({ d, store, s }: { d: Design; store: Store; s: State
         )}
       </div>
       <p className="pn-note" data-warn={slow ? '' : undefined}>
-        {slow ? `${ms} ms. Over 300 ms, a ${s} reads as lag.` : `Settles in ${ms} ms.`}
+        {slow ? `At ${ms} ms a ${s} reads as lag. Keep it under 300.` : `Settles in ${ms} ms.`}
       </p>
       {s !== 'rest' && (
         <div className="pn-grid">
-          <Scrub label="Scale" value={look.scale} min={0.8} max={1.15} step={0.005} k="ls" onChange={(v) => setLook('scale', v)} />
-          <Scrub label="Lift" value={-look.y} min={-8} max={8} step={0.5} unit=" px" k="ly" onChange={(v) => setLook('y', -v)} />
-          <Scrub label="Brightness" value={look.brightness} min={0.4} max={2} step={0.01} k="lb" onChange={(v) => setLook('brightness', v)} />
-          <Scrub label="Opacity" value={look.opacity} min={0} max={1} step={0.01} k="lo" onChange={(v) => setLook('opacity', v)} />
+          <Scrub label="Scale" pct value={look.scale} min={0.8} max={1.15} step={0.005} k="ls" onChange={(v) => setLook('scale', v)} />
+          <Scrub label="Lift" value={-look.y} min={-8} max={8} unit=" px" k="ly" onChange={(v) => setLook('y', -v)} />
+          <Scrub label="Brightness" pct value={look.brightness} min={0.4} max={2} step={0.01} k="lb" onChange={(v) => setLook('brightness', v)} />
+          <Scrub label="Opacity" pct value={look.opacity} min={0} max={1} step={0.01} k="lo" onChange={(v) => setLook('opacity', v)} />
         </div>
       )}
       {micro && (
