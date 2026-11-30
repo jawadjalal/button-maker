@@ -639,8 +639,11 @@ export function App({ store }: { store: Store }) {
   const showLight = part === 'shadow' || hover === 'shadow' || drag?.kind === 'light'
   const showShape = !part || hover === 'fill' || hover === 'edge' || drag?.kind === 'corner' || drag?.kind === 'edge'
   const photo = view.context === 'photo' || mat === 'glass'
+  // choose the side from where the button is going, not where it is: while the zoom eases to make room,
+  // the measured box is still the old, wider one, and a side read from it flips once the ease ends
+  const settledRight = (stage.w - side) / 2 + (ctxW * zoom) / 2
   const panelAt = rect
-    ? rect.x + rect.w + 24 + 300 <= stage.w || !wide
+    ? settledRight + 24 + 300 <= stage.w || !wide
       ? { x: rect.x + rect.w + 28, y: rect.y + rect.h / 2, side: 'right' as const }
       : { x: rect.x - 28, y: rect.y + rect.h / 2, side: 'left' as const }
     : { x: stage.w - 320, y: stage.h / 2, side: 'right' as const }

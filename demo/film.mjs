@@ -1,5 +1,7 @@
 // The film: the real app, driven by real mouse and keyboard input, one frame at a time.
-// 1152 x 648 CSS px at 2.35x; the encode scales the whole frame (button, panel, strip, bar) to 1920 x 1080.
+// The app runs once through a 25 s timeline at 1152 x 648 CSS px. Only the shot windows are filmed: each frame is
+// a capture of the shot's crop with the device scale set so the crop comes out 1920 px wide: Chromium rasters
+// text and edges at that zoom, so a 6x close-up stays sharp. The shots, played back to back, are the film (about 14 s).
 // Runs on a render box, never the Mac. Needs Playwright 1.56+ (Chromium with corner-shape).
 // usage: node film.mjs <base-url> <frames-dir>     DRY=1 skips screenshots; EVERY=n keeps every nth frame
 //
@@ -13,7 +15,6 @@ const FPS = 30
 const DT = 1000 / FPS
 const DRY = !!process.env.DRY
 // START=n steps through the first n frames without saving them: re-render the tail of a take
-const START = +(process.env.START || 0)
 const EVERY = +(process.env.EVERY || 0)
 mkdirSync(DIR, { recursive: true })
 
@@ -102,7 +103,10 @@ const CLOCK = () => {
 
 // default flags: SwiftShader rasters as a GPU would, so backdrop-filter (Glass) is drawn for real
 const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] })
-const page = await browser.newPage({ viewport: { width: 1152, height: 648 }, deviceScaleFactor: 2.35 })
+const VW = 1152
+const VH = 648
+const page = await browser.newPage({ viewport: { width: VW, height: VH }, deviceScaleFactor: 1 })
+const cdp = await page.context().newCDPSession(page)
 page.on('pageerror', (e) => console.log('PAGEERROR', e.message))
 page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()))
 await page.addInitScript(CLOCK)
@@ -134,7 +138,7 @@ const role = async (r, name) => {
 }
 await settle(20)
 await page.evaluate(() => document.fonts.ready)
-await page.evaluate(() => Promise.all(['600 36px "JetBrains Mono"', '500 40px "Fraunces"'].map((f) => document.fonts.load(f))))
+await page.evaluate(() => Promise.all(['600 54px "JetBrains Mono"', '500 40px "Fraunces"'].map((f) => document.fonts.load(f))))
 
 // off camera: Squircle, lifted shadows, the shadow panel open, the cursor already holding the light
 const BTN = '.st-frame > button'
@@ -215,19 +219,90 @@ const cut = async (what) => {
       Object.assign(e.style, {
         position: 'fixed', inset: '0', zIndex: '100000', background: '#f7f8fa', color: '#111214',
       })
-      // the command as big as the frame allows: the URL runs nearly edge to edge
+      // the end card is filmed full frame (x1.67): the command at 90 px, the URL as big as one line allows (64 px)
       const card = document.createElement('div')
       Object.assign(card.style, {
-        position: 'absolute', inset: '0', display: 'grid', placeContent: 'center',
-        gap: '18px', whiteSpace: 'nowrap', font: '600 36px/1.15 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.035em',
+        position: 'absolute', inset: '0', display: 'grid', placeContent: 'center', justifyItems: 'center',
+        gap: '16px', whiteSpace: 'nowrap', font: '600 38px/1.15 "JetBrains Mono", ui-monospace, monospace', letterSpacing: '-0.035em',
       })
       e.appendChild(card)
-      card.innerHTML = '<div style="color:#6b6f79">npx shadcn add</div><div>https://captain-buttons.vercel.app/r/depth.json</div>'
+      card.innerHTML = '<div style="font-size:54px">npx shadcn add</div><div style="color:#5d616b">https://captain-buttons.vercel.app/r/depth.json</div>'
       document.body.appendChild(e)
     })
   }
 }
-const N = Math.round(T[T.length - 1].t * FPS)
+// ---- the camera: shot windows on the timeline above, each with a crop in CSS px (16:9) found at its first frame
+const fit = (cx, cy, h) => {
+  const w = (h * 16) / 9
+  return { x: cx - w / 2, y: cy - h / 2, w, h }
+}
+const wide = async () => ({ x: 0, y: 0, w: VW, h: VH })
+const SHOTS = [
+  // 1. tight on the button and the light: the button is 60% of the frame, the shadow swings
+  { a: 0, b: 1.7, push: 0.05, rect: async () => { const q = await box(BTN); const h = q.height / 0.6; return fit(q.x + q.width / 2, q.y + q.height / 2 - h * 0.12, h) } },
+  // wider, just enough for the shadow layers changing as the light moves
+  { a: 1.7, b: 3.2, push: 0.03, rect: async () => {
+      const q = await box(BTN)
+      const p = await box('.pn-layers')
+      const x0 = q.x + q.width * 0.42
+      const x1 = p.x + p.width + 14
+      const w = x1 - x0
+      return { x: x0, y: (q.y + q.height / 2 + p.y + p.height / 2) / 2 - (w * 9) / 32, w, h: (w * 9) / 16 }
+    } },
+  // 2. the label being typed, close
+  { a: 7.45, b: 8.55, push: 0.04, rect: async () => { const q = await box(BTN); return fit(q.x + q.width / 2, q.y + q.height / 2, q.height / 0.6) } },
+  // the Engraved pick in the text panel
+  { a: 10.55, b: 11.45, push: 0.03, rect: async () => { const [x, y] = await role('radio', 'Engraved'); return fit(x - 40, y - 34, 200) } },
+  // the cut on the letters
+  { a: 11.45, b: 12.85, push: 0.05, rect: async () => { const q = await box(BTN); const l = await box(LABEL); const w = Math.max(l.width * 1.55, q.width * 0.8); return fit(l.x + l.width / 2, l.y + l.height / 2, (w * 9) / 16) } },
+  // 4. the one wide shot: the whole tool, Press being pinned in the strip
+  { a: 12.85, b: 13.85, push: 0, rect: wide },
+  // 3. the press curve pulled into an overshoot
+  { a: 14.85, b: 16.35, push: 0.04, rect: async () => { const c = await box('.pn-curve'); return fit(c.x + c.width / 2, c.y + c.height / 2 + 6, ((c.width * 1.4) * 9) / 16) } },
+  // the press in slow-mo, close
+  { a: 18.75, b: 21.45, push: 0.06, bare: true, rect: async () => { const q = await box(BTN); return fit(q.x + q.width / 2, q.y + q.height / 2, q.height / 0.62) } },
+  // 5. the install command, held 2.5 s
+  { a: 22.45, b: 24.95, push: 0, rect: wide },
+]
+const clampRect = (r) => {
+  const w = Math.min(r.w, VW)
+  const h = Math.min(r.h, VH)
+  return { x: Math.max(0, Math.min(VW - w, r.x)), y: Math.max(0, Math.min(VH - h, r.y)), w, h }
+}
+let shot = null
+let out = 0
+const film = async (t) => {
+  const s = SHOTS.find((x) => t >= x.a - 1e-6 && t < x.b - 1e-6)
+  if (!s) return (shot = null)
+  if (shot?.s !== s) {
+    shot = { s, r: clampRect(await s.rect()) }
+    shot.dsf = 1920 / shot.r.w
+    // render at the zoom the crop needs; CSS layout is unchanged
+    await cdp.send('Emulation.setDeviceMetricsOverride', { width: VW, height: VH, deviceScaleFactor: shot.dsf, mobile: false })
+    // the cursor keeps one on-screen size whatever the zoom; a bare shot hides the shape handles
+    await page.evaluate(
+      ([k, bare]) => {
+        const c = document.getElementById('film-cursor')
+        if (c) c.style.transform = `scale(${k})`
+        let st = document.getElementById('film-bare')
+        if (!st) document.head.appendChild(Object.assign((st = document.createElement('style')), { id: 'film-bare' }))
+        st.textContent = bare ? '.st-handles{opacity:0!important}' : ''
+      },
+      [Math.max(0.3, shot.r.w / VW), !!s.bare],
+    )
+    await flush()
+  }
+  const k = (t - s.a) / (s.b - s.a)
+  const r0 = shot.r
+  const z = 1 - s.push * k
+  const r = clampRect({ x: r0.x + (r0.w * (1 - z)) / 2, y: r0.y + (r0.h * (1 - z)) / 2, w: r0.w * z, h: r0.h * z })
+  const n = out++
+  if (DRY && !(EVERY && n % EVERY === 0)) return
+  const { data } = await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 93, clip: { x: r.x, y: r.y, width: r.w, height: r.h, scale: 1 } })
+  writeFileSync(`${DIR}/${String(n).padStart(5, '0')}.jpg`, Buffer.from(data, 'base64'))
+}
+
+const N = Math.round(SHOTS[SHOTS.length - 1].b * FPS)
 const started = new Set()
 const moves = []
 let typing = null
@@ -267,9 +342,9 @@ for (; f < N; f++) {
   }
   await flush()
   await step()
-  if ((!DRY && f >= START) || (EVERY && f % EVERY === 0)) await page.screenshot({ path: `${DIR}/${String(f).padStart(5, '0')}.jpg`, type: 'jpeg', quality: 93, timeout: 0 })
+  await film(t)
   if (f % 30 === 0) console.log('frame', f, '/', N, ((Date.now() - t0) / (f + 1)).toFixed(0), 'ms/frame')
 }
-writeFileSync(`${DIR}/frames.txt`, String(f))
+writeFileSync(`${DIR}/frames.txt`, String(out))
 await browser.close()
-console.log('done', f, 'frames')
+console.log('done', f, 'steps,', out, 'film frames')
