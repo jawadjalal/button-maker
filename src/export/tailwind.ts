@@ -47,6 +47,17 @@ const STATE_VARIANT = {
   press: 'active:',
   disabled: 'disabled:',
   loading: 'data-[loading]:',
+  success: 'data-[success]:',
+} as const
+
+/** A child in a state reads the root's state through a named group, so an outer `group` never triggers it. */
+const GROUP_VARIANT = {
+  hover: 'group-hover/bm:',
+  focus: 'group-focus-visible/bm:',
+  press: 'group-active/bm:',
+  disabled: 'group-disabled/bm:',
+  loading: 'group-data-[loading]/bm:',
+  success: 'group-data-[success]/bm:',
 } as const
 
 /** Tailwind reads `_` as a space inside arbitrary values. */
@@ -67,7 +78,8 @@ export function twToken([prop, value]: Decl, prefix = '', important = false): st
 function blockPrefix(b: Block): string {
   let p = ''
   if (b.reduce) p += 'motion-reduce:'
-  if (b.state && b.state !== 'rest') p += STATE_VARIANT[b.state]
+  const child = b.el !== 'root' && b.el !== 'menu' && b.el !== 'group'
+  if (b.state && b.state !== 'rest') p += child ? GROUP_VARIANT[b.state] : STATE_VARIANT[b.state]
   if (b.pseudo) p += `${b.pseudo}:`
   return p
 }
@@ -98,5 +110,7 @@ export function twClasses(c: Compiled, el: El): string {
       if (t) tokens.push(t)
     }
   }
+  // the root names its group so its children can follow its state
+  if (el === 'root' && blocks.some((b) => b.state && b.el !== 'root' && b.el !== 'menu' && b.el !== 'group')) tokens.unshift('group/bm')
   return tokens.join(' ')
 }

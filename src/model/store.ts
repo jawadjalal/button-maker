@@ -23,7 +23,7 @@ export function initialDoc(): Doc {
   return { designs: [d], selected: d.id }
 }
 
-export const initialView = (): View => ({ ground: 'light', open: null, shaped: false })
+export const initialView = (): View => ({ ground: 'light', context: 'plain', photo: null, open: null, shaped: false, part: null, state: 'rest' })
 
 export function createStore(doc: Doc = initialDoc(), view: View = initialView()) {
   let state: State = { doc, view, past: [], future: [] }

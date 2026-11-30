@@ -1,7 +1,5 @@
 import type { Compiled, El, MarkupNode } from '../compile/compile'
-import { PROPERTY_CSS } from '../compile/compile'
-import { classOf } from '../compile/css'
-import { iconByName } from '../compile/icons'
+import { classOf, globalsCss } from '../compile/css'
 import type { Design } from '../model/types'
 import { twClasses } from './tailwind'
 
@@ -13,15 +11,6 @@ const ind = (s: string, n: number) =>
     .map((l) => (l ? ' '.repeat(n) + l : l))
     .join('\n')
 
-function iconJsx(name: string, stroke: number): string {
-  const icon = iconByName(name)
-  if (!icon) return ''
-  const paint = icon.solid
-    ? `fill="currentColor" stroke="currentColor" strokeWidth={${Math.min(stroke, 1.5)}} strokeLinejoin="round"`
-    : `fill="none" stroke="currentColor" strokeWidth={${stroke}} strokeLinecap="round" strokeLinejoin="round"`
-  return `<svg viewBox="0 0 24 24" width="100%" height="100%" style={{ display: 'block' }} ${paint} aria-hidden="true" focusable="false">\n  <path d="${icon.d}" />\n</svg>`
-}
-
 function cls(c: Compiled, el: El, mode: ReactMode): string {
   return mode === 'tailwind' ? twClasses(c, el) : classOf(c.name, el)
 }
@@ -29,13 +18,15 @@ function cls(c: Compiled, el: El, mode: ReactMode): string {
 /** JSX for one node. The root and menu buttons are written by hand around it. */
 function nodeJsx(c: Compiled, d: Design, n: MarkupNode, mode: ReactMode, menu: boolean): string {
   const cn = cls(c, n.el, mode)
+  const hidden = n.attrs['aria-hidden'] ? ' aria-hidden="true"' : ''
   if (n.el === 'shader') return `<canvas ref={${menu ? 'menuCanvas' : 'canvas'}} className="${cn}" aria-hidden="true" />`
-  if (n.el === 'icon') {
-    const name = menu ? d.content.splitIcon : d.content.icon
-    return `<span className="${cn}" aria-hidden="true">\n${ind(iconJsx(name, d.icon.stroke), 2)}\n</span>`
-  }
   if (n.el === 'label') return `<span className="${cn}">{children}</span>`
-  return `<span className="${cn}" aria-hidden="true" />`
+  if (n.svg) return `<span className="${cn}"${hidden} dangerouslySetInnerHTML={{ __html: ${JSON.stringify(n.svg)} }} />`
+  if (n.children.length) {
+    const kids = n.children.map((k) => (typeof k === 'string' ? `{${JSON.stringify(k)}}` : nodeJsx(c, d, k, mode, menu)))
+    return `<span className="${cn}"${hidden}>\n${ind(kids.join('\n'), 2)}\n</span>`
+  }
+  return `<span className="${cn}"${hidden} />`
 }
 
 export interface ReactSource {
@@ -65,13 +56,16 @@ export function reactComponent(d: Design, c: Compiled, componentName: string, mo
     lines.push('')
   }
   if (mode === 'tailwind') {
-    lines.push('// The state values are registered so they animate; Tailwind classes cannot declare @property.')
-    lines.push(`const PROPERTIES = ${JSON.stringify(PROPERTY_CSS)}`)
+    lines.push('// The state values are registered so they animate, and the small motions need their keyframes;')
+    lines.push('// Tailwind classes cannot declare @property or @keyframes.')
+    lines.push(`const PROPERTIES = ${JSON.stringify(globalsCss(c))}`)
     lines.push('')
   }
   lines.push(`export interface ${componentName}Props extends ButtonHTMLAttributes<HTMLButtonElement> {`)
   lines.push('  /** Shows the spinner, sets aria-busy and keeps the width. */')
   lines.push('  loading?: boolean')
+  lines.push('  /** Shows the success state: the check and the done label. */')
+  lines.push('  success?: boolean')
   if (split) lines.push('  /** Called by the menu half of the split button. */', '  onMenu?: () => void')
   lines.push('}')
   lines.push('')
@@ -82,7 +76,7 @@ export function reactComponent(d: Design, c: Compiled, componentName: string, mo
   lines.push(`  e.currentTarget.style.setProperty('--bm-py', \`\${((e.clientY - r.top) / r.height) * 100}%\`)`)
   lines.push(`}`)
   lines.push('')
-  const defaults = [`children = ${JSON.stringify(d.content.label)}`, 'loading = false', 'className', 'onPointerMove']
+  const defaults = [`children = ${JSON.stringify(d.content.label)}`, 'loading = false', 'success = false', 'className', 'onPointerMove']
   if (split) defaults.push('onMenu')
   lines.push(`export function ${componentName}({ ${defaults.join(', ')}, ...props }: ${componentName}Props) {`)
   if (hasShader) {
@@ -104,7 +98,7 @@ export function reactComponent(d: Design, c: Compiled, componentName: string, mo
   const label = iconOnly ? `\n  aria-label={props['aria-label'] ?? (typeof children === 'string' ? children : undefined)}` : ''
   const mainOpen =
     `<button\n  type="button"\n  {...props}${label}\n  className={className ? \`${rootCls} \${className}\` : ${JSON.stringify(rootCls)}}\n` +
-    `  data-loading={loading || undefined}\n  aria-busy={loading || undefined}\n  onPointerMove={(e) => {\n    track(e)\n    onPointerMove?.(e)\n  }}\n>`
+    `  data-loading={loading || undefined}\n  aria-busy={loading || undefined}\n  data-success={success || undefined}\n  onPointerMove={(e) => {\n    track(e)\n    onPointerMove?.(e)\n  }}\n>`
   // icon-only buttons have no label node: children become the accessible name instead
   const mainEl = `${mainOpen}\n${ind(mainKids.filter((k) => k).join('\n'), 2)}\n</button>`
   if (menu) {

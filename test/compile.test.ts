@@ -13,11 +13,11 @@ describe('compile', () => {
     const css = emitCss(c)
     const at = (s: string) => css.indexOf(s)
     expect(at('.x {')).toBeGreaterThan(-1)
-    expect(at('.x:hover')).toBeGreaterThan(at('.x {'))
-    expect(at('.x:focus-visible')).toBeGreaterThan(at('.x:hover'))
-    expect(at('.x:active')).toBeGreaterThan(at('.x:focus-visible'))
-    expect(at('.x:disabled')).toBeGreaterThan(at('.x:active'))
-    expect(at('.x[data-loading]')).toBeGreaterThan(at('.x:disabled'))
+    expect(at('.x:hover {')).toBeGreaterThan(at('.x {'))
+    expect(at('.x:focus-visible {')).toBeGreaterThan(at('.x:hover {'))
+    expect(at('.x:active {')).toBeGreaterThan(at('.x:focus-visible {'))
+    expect(at('.x:disabled {')).toBeGreaterThan(at('.x:active {'))
+    expect(at('.x[data-loading] {')).toBeGreaterThan(at('.x:disabled {'))
     expect(css).toContain('@media (hover: hover)')
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     expect(css).toContain('@property --bm-scale')
@@ -50,7 +50,8 @@ describe('compile', () => {
       const cls = twClasses(c, 'root')
       for (const t of cls.split(' ')) expect(t).not.toBe('')
       const count = c.blocks.filter((b) => b.el === 'root').reduce((n, b) => n + b.decls.filter(([p]) => p !== 'content').length, 0)
-      expect(cls.split(' ').length).toBe(count)
+      // the named group a child-in-state block hangs off is a token with no declaration
+      expect(cls.split(' ').filter((t) => t !== 'group/bm').length).toBe(count)
     }
   })
   it('squircle corners compile to corner-shape, round ones do not', () => {
