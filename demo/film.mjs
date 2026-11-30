@@ -150,8 +150,17 @@ await page.mouse.move(b0.x + b0.width / 2, b0.y + b0.height + 18)
 await page.mouse.down()
 await page.mouse.up()
 await settle(14)
-await page.mouse.click(...(await role('button', 'Lifted')))
+await page.mouse.click(...(await role('button', 'Long')))
 await settle(14)
+// the swing has to read in a close-up: a long shadow, twice as dark (setup, off camera)
+await page.evaluate(() =>
+  window.__bm.edit((d) => {
+    const up = (ls) => ls && ls.forEach((l) => !l.inset && ((l.opacity = Math.min(0.6, l.opacity * 2)), (l.blur = Math.round(l.blur * 0.6))))
+    up(d.depth.shadows)
+    for (const k of Object.keys(d.states)) up(d.states[k].patch.shadows)
+  }),
+)
+await settle(6)
 let pos = await at('.st-light')
 await page.mouse.move(...pos)
 await settle(4)
@@ -161,25 +170,28 @@ const b = await box(BTN)
 const c = [b.x + b.width / 2, b.y + b.height / 2]
 const L = Math.hypot(pos[0] - c[0], pos[1] - c[1])
 const arc = (deg, k = 1) => [c[0] + Math.sin((deg * Math.PI) / 180) * L * k, c[1] - Math.cos((deg * Math.PI) / 180) * L * k]
-// the drag is already under way when the film starts: frame 0 has the shadow mid-swing
-for (let i = 1; i <= 6; i++) {
-  pos = arc(-3 * i, 1 + 0.01 * i)
+// the drag is already under way when the film starts: the light is out at the upper left, moving
+for (let i = 1; i <= 14; i++) {
+  pos = arc(-5 * i, 1 + 0.022 * i)
   await page.mouse.move(...pos)
   await settle(1)
 }
 
 // ---- the timeline, in seconds
 const ease = (x) => (x < 0.5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2)
+// for a move already under way at frame 0: full speed at the start, soft at the end
+const easeOut = (x) => 1 - (1 - x) ** 3
 const click = (t, target, dur = 0.5) => [
   { t, move: target, dur },
   { t: t + dur + 0.12, down: true },
   { t: t + dur + 0.19, up: true },
 ]
 const T = [
-  // 1. the light, moving from frame 0: round to the upper left, then across to the upper right
-  { t: 0, move: () => arc(-48, 1.05), dur: 1.3 },
-  { t: 1.6, move: () => arc(42, 0.85), dur: 1.5 },
-  { t: 3.4, up: true },
+  // 1. the light, moving from frame 0: from the upper left over the top to the upper right (140°), so the
+  //    shadow flips sides; then partway back while the layer rows change
+  { t: 0, move: () => arc(70, 1.3), dur: 2.0, ez: easeOut },
+  { t: 2.3, move: () => arc(-25, 1.15), dur: 1.2 },
+  { t: 3.55, up: true },
   // scroll on the shadow to blur it, then drag it
   { t: 3.6, move: async () => { const q = await box(BTN); return [q.x + q.width * 0.72, q.y + q.height + Math.min(40, q.height * 0.35)] }, dur: 0.6 },
   ...[4.35, 4.5, 4.65, 4.8].map((t) => ({ t, wheel: -80 })),
@@ -192,7 +204,9 @@ const T = [
   { t: 8.5, key: 'Enter' },
   ...click(8.8, () => role('option', 'Fraunces'), 0.55),
   ...click(9.8, () => role('radio', 'Sentence'), 0.45),
-  ...click(10.7, () => role('radio', 'Engraved'), 0.5),
+  // a mid-grey button with dark letters for this beat, where the cut reads (setup, off camera)
+  { t: 10.3, run: () => page.evaluate(() => window.__bm.edit((d) => { d.fill.color = '#a3a8b2'; d.type.color = '#1d1f24' })) },
+  ...click(10.75, () => role('radio', 'Engraved'), 0.5),
   // 3. the press: pin it, open motion, pull the curve into an overshoot, then play it slowed down
   ...click(12.6, () => role('radio', /^Press/), 0.55),
   ...click(13.5, () => role('button', 'Motion'), 0.45),
@@ -200,15 +214,20 @@ const T = [
   { t: 15.0, down: true },
   { t: 15.1, move: async () => { const s = await box('.pn-curve'); const k = s.width / 236; return [s.x + (14 + 0.32 * 208) * k, s.y + (150 - 28 - 1.45 * 94) * k] }, dur: 0.9 },
   { t: 16.15, up: true },
+  // the face sinks 3 px on press and the release springs back past rest (setup, off camera)
+  { t: 16.4, run: () => page.evaluate(() => window.__bm.edit((d) => { d.states.press.look.y = 3; d.states.hover.look.brightness = 1.05; d.states.rest.motion = { kind: 'spring', stiffness: 520, damping: 13, mass: 1 } })) },
   ...click(16.5, () => role('radio', /^Rest/), 0.5),
-  ...click(17.3, () => role('button', 'Slow-mo'), 0.5),
-  // the press, at a tenth of the speed, so the overshoot shows
-  { t: 18.2, move: () => at(BTN, 0.8, 0.5), dur: 0.55 },
-  { t: 18.9, down: true },
-  { t: 20.9, up: true },
+  // three real-time presses
+  { t: 17.3, move: () => at(BTN, 0.82, 0.62), dur: 0.5 },
+  { t: 18.0, down: true },
+  { t: 18.38, up: true },
+  { t: 18.68, down: true },
+  { t: 19.06, up: true },
+  { t: 19.36, down: true },
+  { t: 19.74, up: true },
   // the install command, held
-  { t: 22.4, cut: 'end' },
-  { t: 25.4, stop: true },
+  { t: 20.4, cut: 'end' },
+  { t: 23.0, stop: true },
 ]
 
 const cut = async (what) => {
@@ -238,10 +257,10 @@ const fit = (cx, cy, h) => {
 }
 const wide = async () => ({ x: 0, y: 0, w: VW, h: VH })
 const SHOTS = [
-  // 1. tight on the button and the light: the button is 60% of the frame, the shadow swings
-  { a: 0, b: 1.7, push: 0.05, rect: async () => { const q = await box(BTN); const h = q.height / 0.6; return fit(q.x + q.width / 2, q.y + q.height / 2 - h * 0.12, h) } },
-  // wider, just enough for the shadow layers changing as the light moves
-  { a: 1.7, b: 3.2, push: 0.03, rect: async () => {
+  // 1. tight on the button and the light: the button is 60% of the frame, the light swings over and the shadow flips
+  { a: 0, b: 2.25, push: 0.04, rect: async () => { const q = await box(BTN); const h = q.height / 0.5; return fit(q.x + q.width / 2, q.y + q.height / 2 + h * 0.08, h) } },
+  // wider, just enough for the shadow layers changing as the light comes back
+  { a: 2.25, b: 3.55, push: 0.03, rect: async () => {
       const q = await box(BTN)
       const p = await box('.pn-layers')
       const x0 = q.x + q.width * 0.42
@@ -251,18 +270,14 @@ const SHOTS = [
     } },
   // 2. the label being typed, close
   { a: 7.45, b: 8.55, push: 0.04, rect: async () => { const q = await box(BTN); return fit(q.x + q.width / 2, q.y + q.height / 2, q.height / 0.6) } },
-  // the Engraved pick in the text panel
-  { a: 10.55, b: 11.45, push: 0.03, rect: async () => { const [x, y] = await role('radio', 'Engraved'); return fit(x - 40, y - 34, 200) } },
-  // the cut on the letters
-  { a: 11.45, b: 12.85, push: 0.05, rect: async () => { const q = await box(BTN); const l = await box(LABEL); const w = Math.max(l.width * 1.55, q.width * 0.8); return fit(l.x + l.width / 2, l.y + l.height / 2, (w * 9) / 16) } },
-  // 4. the one wide shot: the whole tool, Press being pinned in the strip
-  { a: 12.85, b: 13.85, push: 0, rect: wide },
+  // flat, then engraved mid-shot: one close-up on the letters, the pick made off frame
+  { a: 10.65, b: 12.35, push: 0.03, rect: async () => { const q = await box(BTN); const l = await box(LABEL); const w = Math.max(l.width * 1.45, q.width * 0.7); return fit(l.x + l.width / 2, l.y + l.height / 2, (w * 9) / 16) } },
   // 3. the press curve pulled into an overshoot
   { a: 14.85, b: 16.35, push: 0.04, rect: async () => { const c = await box('.pn-curve'); return fit(c.x + c.width / 2, c.y + c.height / 2 + 6, ((c.width * 1.4) * 9) / 16) } },
-  // the press in slow-mo, close
-  { a: 18.75, b: 21.45, push: 0.06, bare: true, rect: async () => { const q = await box(BTN); return fit(q.x + q.width / 2, q.y + q.height / 2, q.height / 0.62) } },
-  // 5. the install command, held 2.5 s
-  { a: 22.45, b: 24.95, push: 0, rect: wide },
+  // three real-time presses: the shadow collapses, the face sinks, the release springs back
+  { a: 17.85, b: 19.95, push: 0.03, bare: true, rect: async () => { const q = await box(BTN); return fit(q.x + q.width / 2, q.y + q.height / 2 + q.height * 0.12, q.height / 0.55) } },
+  // 4. the install command, held 2.5 s
+  { a: 20.45, b: 22.95, push: 0, rect: wide },
 ]
 const clampRect = (r) => {
   const w = Math.min(r.w, VW)
@@ -318,7 +333,7 @@ for (; f < N; f++) {
       // a new move starts where the pointer is now
       for (const m of moves) m.done = true
       const to = await a.move()
-      moves.push({ from: [...pos], to, t0: a.t, dur: a.dur })
+      moves.push({ from: [...pos], to, t0: a.t, dur: a.dur, ez: a.ez })
     }
     if (a.down) await page.mouse.down()
     if (a.up) await page.mouse.up()
@@ -326,11 +341,12 @@ for (; f < N; f++) {
     if (a.wheel) await page.mouse.wheel(0, a.wheel)
     if (a.type) typing = { text: a.type, t0: a.t, every: a.every, done: 0 }
     if (a.cut) await cut(a.cut)
+    if (a.run) await a.run()
   }
   for (const m of moves) {
     const k = Math.min(1, Math.max(0, (t - m.t0) / m.dur))
     if (k <= 0 || m.done) continue
-    const e = ease(k)
+    const e = (m.ez || ease)(k)
     pos = [m.from[0] + (m.to[0] - m.from[0]) * e, m.from[1] + (m.to[1] - m.from[1]) * e]
     await page.mouse.move(...pos)
     if (k >= 1) m.done = true
