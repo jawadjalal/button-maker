@@ -1,6 +1,6 @@
 #!/bin/bash
 # The film on a render box: frames, then the encode. Detached: bash take.sh <app-url>
-# The page renders at 1152 x 648 CSS px, 2.35x; the encode scales the whole frame to 1920 x 1080.
+# film.mjs writes 1920 px wide crops of each shot (see SHOTS there); the encode scales any push-in frame back to 1920 x 1080.
 set -u
 URL=${1:-http://127.0.0.1:4173/}
 mkdir -p /home/node/f /home/node/out && find /home/node/f -maxdepth 1 -name '*.jpg' -delete
